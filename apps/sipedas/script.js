@@ -429,9 +429,9 @@
 
             if(!idKelas || !tgl) return;
 
-            // HEMAT SERVER: unduh ulang seluruh data absen HANYA jika data lokal sudah lebih
-            // tua dari 3 menit. Setelah simpan/hapus, data lokal diperbarui langsung (lewatiSinkron).
-            // Mau data paling baru kapan saja? Klik "Segarkan sekarang" di bawah filter.
+            // HEMAT SERVER: data absen diunduh sekali saat aplikasi dibuka, lalu dipakai terus.
+            // Setelah simpan/hapus, data lokal diperbarui langsung (lewatiSinkron).
+            // Mau data paling baru? Klik "Segarkan sekarang" di bawah filter.
             if (!lewatiSinkron && !cacheAbsenMasihSegar()) {
                 showLoader("Menyinkronkan Data Absen...");
                 const resAbsen = await fetchBackend('read', { sheetName: 'Absen' });
@@ -757,11 +757,10 @@
         // -------------------------------------------------------------------
         // CACHE ABSEN, PERINGATAN AKHIR PEKAN, DAN HAPUS ABSEN
         // -------------------------------------------------------------------
-        const MASA_CACHE_ABSEN_MS = 3 * 60 * 1000; // 3 menit
         let tglAkhirPekanDikonfirmasi = null;
 
         function cacheAbsenMasihSegar() {
-            return !!waktuData && (Date.now() - waktuData.getTime()) < MASA_CACHE_ABSEN_MS;
+            return !!waktuData; // data dari saat aplikasi dibuka dipakai terus, sampai guru menekan Segarkan
         }
 
         function angkaJikaBisa(v) {
