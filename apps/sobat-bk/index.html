@@ -3,6 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+    // Di HP, tampilan otomatis seperti diperkecil ke 75%
+    (function () {
+      var m = document.querySelector('meta[name="viewport"]');
+      function atur() {
+        m.content = screen.width < 600 ? 'width=' + Math.round(screen.width / 0.75) : 'width=device-width, initial-scale=1.0';
+      }
+      atur();
+      window.addEventListener('orientationchange', function () { setTimeout(atur, 300); });
+    })();
+    </script>
     <title>Sobat BK | Pro</title>
 <link rel="manifest" href="../../manifest.json">
     <meta name="theme-color" content="#8b5cf6">
