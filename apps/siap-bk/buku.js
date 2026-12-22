@@ -1,6 +1,6 @@
 // Buku Pribadi Siswa lengkap. Menggantikan generateDanCetakBukuSiswa() lama di script.js.
 (() => {
-  const BAGIAN = { identitas: 'Identitas lengkap', absen: 'Rekap absen', bidang: 'Bidang layanan', persona: 'Hasil PERSONA EDU', aum: 'AUM 12 topik', riwayat: 'Riwayat layanan', khusus: 'Prestasi, pelanggaran, kunjungan rumah', uraian: 'Uraian/isi layanan (matikan untuk orang tua)', analisis: 'Ringkasan dan analisis' };
+  const BAGIAN = { identitas: 'Identitas lengkap', absen: 'Rekap absen', bidang: 'Bidang layanan', persona: 'Hasil PERSONA EDU', aum: 'AUM 12 topik', riwayat: 'Riwayat layanan', khusus: 'Prestasi, pelanggaran, kunjungan rumah', sitaan: 'Barang sitaan', uraian: 'Uraian/isi layanan (matikan untuk orang tua)', analisis: 'Ringkasan dan analisis' };
   const acuan = document.getElementById('inputCetakBukuSiswa');
   const hariIni = new Date().toLocaleDateString('en-CA');
   acuan.parentElement.insertAdjacentHTML('afterend', `<div class="my-3 text-sm text-slate-700 dark:text-slate-200"><label class="block font-bold mb-2">Semester <select id="bk-semester" class="border rounded p-1 text-black"><option value="">Semua (per tahun)</option><option>Ganjil</option><option>Genap</option></select></label>
@@ -159,6 +159,14 @@
       const KHUSUS = ['18_Kunjungan_Rumah', '19_Catatan_Pelanggaran', '20_Catatan_Prestasi'];
       if (pilih('riwayat')) daftar('RIWAYAT LAYANAN', riwayat.filter(r => !KHUSUS.includes(r.s)));
       if (pilih('khusus')) { daftar('PRESTASI', riwayat.filter(r => r.s === KHUSUS[2])); daftar('PELANGGARAN', riwayat.filter(r => r.s === KHUSUS[1])); daftar('KUNJUNGAN RUMAH', riwayat.filter(r => r.s === KHUSUS[0])); }
+
+      if (pilih('sitaan')) {
+        judul('BARANG SITAAN');
+        const isi = (d.sitaan || []).filter(x => cocok(x.tahun) && semester(x.semester)).reverse();
+        const kepala = ['No', 'Tanggal', 'Barang (jumlah)', ...(uraian ? ['Alasan'] : []), 'Status', 'Guru pencatat'];
+        if (d.sitaan) tabel(kepala, isi.map((x, i) => [i + 1, tgl(x.tanggal + 'T00:00'), `${x.barang} (${x.jumlah})`, ...(uraian ? [x.alasan || '-'] : []), x.status + (x.tgl_selesai && x.status !== 'Disimpan' ? '\n' + tgl(x.tgl_selesai + 'T00:00') : ''), x.pencatat || '-']), { columnStyles: { 0: { cellWidth: 10 } } });
+        else tabel(kepala, [['-', '-', 'Data gagal dimuat', ...(uraian ? ['-'] : []), '-', '-']]);
+      }
 
       const paragraf = t => doc.splitTextToSize(bersih(t), R - M).forEach(b => { perlu(5); huruf(); doc.text(b, M, y + 3); y += 5; });
       if (pilih('analisis')) {

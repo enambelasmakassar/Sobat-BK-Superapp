@@ -463,3 +463,93 @@ a.g-balik{text-decoration:none}
   .p-tl>li:nth-child(even) .tl-luar{grid-column:1;padding-right:14px;text-align:right}
   .tl-besar .tl-luar{padding-top:16px}
 }
+
+/* ---------- Profil Siswa 360°: tampilan 3D lembut ---------- */
+.g-detail.p360 .g-data{background:radial-gradient(circle at 100% 0,#e3f3ff 0,transparent 35%),radial-gradient(circle at 0 100%,#ffe8f0 0,transparent 30%),#fffdf8;color:#2b2a5c}
+.g-detail.p360>header .guru-foto{border:5px solid #fff;box-shadow:0 0 0 4px #f2b51d,0 8px 0 4px #c48c0c,0 18px 24px 2px rgba(20,20,60,.35)}
+.p360 .p-angka{border:2px solid #fff;border-radius:22px;padding:12px 6px 10px;background:linear-gradient(#fff,var(--muda,#eef2ff));box-shadow:0 6px 0 var(--tua,#b9c2e8),0 14px 20px -10px rgba(50,50,100,.35);color:#2b2a5c;margin-bottom:6px}
+.p360 .p-angka:nth-child(1){--muda:#e3f4ff;--tua:#8cc4ee}.p360 .p-angka:nth-child(2){--muda:#ffe9e2;--tua:#efab9b}.p360 .p-angka:nth-child(3){--muda:#fff6d1;--tua:#eccb62}.p360 .p-angka:nth-child(4){--muda:#efeaff;--tua:#b9a9ec}
+.p360 .p-angka.h{--muda:#e0f8ec;--tua:#8fd3b4}.p360 .p-angka.s{--muda:#e3edff;--tua:#9fbcf0}.p360 .p-angka.i{--muda:#fff0d6;--tua:#efc07a}.p360 .p-angka.a{--muda:#ffe4ec;--tua:#eea0b6}
+.p-ikon{display:block;flex:none;width:56px;height:58px;margin-bottom:4px;filter:drop-shadow(0 6px 5px rgba(40,40,90,.28))}
+.p360 .p-id{display:flex;align-items:center;gap:12px;padding:10px 14px;background:linear-gradient(#fff,#f4f2ff);border:2px solid #fff;border-radius:20px;box-shadow:0 5px 0 #d5d0f0,0 12px 18px -12px rgba(50,50,100,.4)}
+.p360 .p-id .p-ikon{width:44px;height:46px;margin:0}.p360 .p-id span{min-width:0}
+.p360 .p-tabs{background:#fffdf8;gap:8px;padding-bottom:12px}
+.p360 .p-tab{background:linear-gradient(#fff,#eeeafd);color:#2b2a5c;box-shadow:0 5px 0 #c3b8ee;transition:transform .12s,box-shadow .12s}
+.p360 .p-tab[aria-selected="true"]{background:linear-gradient(#5a46b8,#7258d6);color:#fff;transform:translateY(4px);box-shadow:0 1px 0 #3d2d8a,inset 0 3px 6px rgba(0,0,0,.25)}
+.p360 .tl-dot i{box-shadow:inset 0 -3px 5px rgba(0,0,0,.18),0 4px 0 rgba(60,50,110,.22)}
+.p360 .tl-kartu{border-radius:20px;box-shadow:0 5px 0 #dcd8f0,0 12px 18px -12px rgba(50,50,100,.4)}
+.p360 .p-bar i{height:14px;background:#e9e7f5;box-shadow:inset 0 2px 4px rgba(40,40,90,.22)}
+.p360 .p-bar u{background:linear-gradient(#9fd6ff,#3d8fe0 55%,#2a69ac);box-shadow:inset 0 2px 2px rgba(255,255,255,.55)}
+.p360 .p-bar.tinggi u{background:linear-gradient(#ffb0b0,#e24c4c 55%,#b32a2a)}
+@media (prefers-reduced-motion:reduce){.p360 .p-tab{transition:none}}
+@media print{.p360 .p-angka,.p360 .p-tab,.p360 .tl-kartu{box-shadow:none}}
+
+/* ---------- Menu beranda 3D: warna per kelompok aplikasi ---------- */
+.grid.menu.tiga-d{gap:16px 14px;padding-bottom:7px}
+.menu.tiga-d .card{--muda:#e3f1ff;--tua:#9cc4ee;background:linear-gradient(#fff,var(--muda));border:2px solid #fff;border-radius:22px;box-shadow:0 6px 0 var(--tua),0 14px 22px -12px rgba(40,40,90,.35);transition:transform .12s,box-shadow .12s}
+.menu.tiga-d .card[data-grup="Data"]{--muda:#fff3d1;--tua:#e8c35c}
+.menu.tiga-d .card[data-grup="Asesmen"]{--muda:#efeaff;--tua:#b9a9ec}
+.menu.tiga-d .card[data-grup="Evaluasi"]{--muda:#e0f8ec;--tua:#8fd3b4}
+.menu.tiga-d .card[data-grup="Portal"]{--muda:#ffe6ef;--tua:#eea0bd}
+.menu.tiga-d .card:active{transform:translateY(5px);box-shadow:0 1px 0 var(--tua)}
+.menu.tiga-d .tile{width:66px;height:68px;border:0;border-radius:0;background:none;box-shadow:none}
+.menu.tiga-d .tile svg{width:100%;height:100%;filter:drop-shadow(0 6px 5px rgba(40,40,90,.28))}
+@media (hover:hover){.menu.tiga-d .card:hover{transform:translateY(-3px);box-shadow:0 9px 0 var(--tua),0 18px 26px -12px rgba(40,40,90,.4)}}
+@media (max-width:560px){
+  .grid.menu.tiga-d{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}
+  .menu.tiga-d .card{padding:12px 8px 14px;gap:6px}
+  .menu.tiga-d .tile{width:60px;height:62px}
+  .menu.tiga-d .tile svg{width:100%;height:100%}
+  .menu.tiga-d h3{font-size:14px}
+  .menu.tiga-d .sub{font-size:11.5px}
+}
+@media (prefers-reduced-motion:reduce){.menu.tiga-d .card{transition:none}}
+
+/* ---------- Sidebar 3D ---------- */
+.nav-item .ico{width:38px;height:39px;border-radius:0;background:none;box-shadow:none}
+.nav-item .ico svg{width:100%;height:100%;filter:drop-shadow(0 4px 3px rgba(0,0,0,.45))}
+.nav-item{border-radius:16px;transition:transform .12s}
+.nav-item.active{background:linear-gradient(rgba(255,255,255,.22),rgba(255,255,255,.12));box-shadow:0 4px 0 rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.3)}
+.nav-item:active{transform:translateY(3px)}
+/* ---------- Grafik dan ringkasan beranda 3D ---------- */
+.rekap{background:linear-gradient(145deg,#1d4a86,#0b2447);box-shadow:0 7px 0 #06152c,0 18px 24px -14px rgba(10,30,70,.55);margin-bottom:7px}
+.donat3d{width:170px;height:170px;margin:16px auto 8px;border-radius:50%;position:relative;background:#40597f;box-shadow:0 10px 0 #06152c,0 18px 18px rgba(0,0,0,.35)}
+.donat3d.ada{background:conic-gradient(#60a5fa 0 var(--l),#f2bd45 var(--l) 100%)}
+.donat3d::before{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 30% 22%,rgba(255,255,255,.55),transparent 45%),radial-gradient(circle,transparent 62%,rgba(0,0,0,.28))}
+.donat3d::after{content:"";position:absolute;inset:44px;border-radius:50%;background:#12325f;box-shadow:inset 0 7px 9px rgba(0,0,0,.5),0 1px 0 rgba(255,255,255,.3)}
+.rekap .bilah{height:18px;box-shadow:inset 0 3px 5px rgba(0,0,0,.4)}
+.rekap .bilah i{background:linear-gradient(#bfe0ff,#60a5fa 50%,#2f6fc4)}
+.rekap .bilah i+i{background:linear-gradient(#ffe9b0,#f2bd45 50%,#b98412)}
+.home .stats{padding-bottom:6px}
+.home .stat{border:2px solid #fff;border-radius:18px;background:linear-gradient(#fff,#fff5dc);box-shadow:0 5px 0 #e3c37a,0 12px 18px -12px rgba(40,40,90,.4)}
+.home .kotak-baris{padding-bottom:6px}
+.home .kotak{border:2px solid #fff;border-radius:22px;box-shadow:0 6px 0 #c9d3ea,0 16px 22px -14px rgba(40,40,90,.4)}
+.home .kotak h3{background:linear-gradient(#24437a,#0b1b33)}
+@media (max-width:560px){.donat3d{width:140px;height:140px}.donat3d::after{inset:36px}}
+@media (prefers-reduced-motion:reduce){.nav-item{transition:none}}
+
+/* ---------- Header dan footer 3D ---------- */
+.shell .topbar{position:relative;z-index:5;background:linear-gradient(120deg,#0b2447,#1d4a86 55%,#4a4aa8);border-bottom:0;box-shadow:0 4px 0 #e9b949,0 10px 18px -6px rgba(11,36,71,.5)}
+.topbar .crumb{color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.topbar .icon-btn{border:0;border-radius:14px;background:linear-gradient(#fff,#e3ecfb);color:#0b2447;box-shadow:0 4px 0 #8fa6cf,0 8px 10px -5px rgba(0,0,0,.45);transition:transform .1s,box-shadow .1s}
+.topbar .icon-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #8fa6cf}
+.topbar .user-chip{border:0;background:linear-gradient(#fff,#fff3d6);color:#0b2447;box-shadow:0 4px 0 #d9a93f,0 8px 10px -5px rgba(0,0,0,.45)}
+.topbar .avatar{background:radial-gradient(circle at 32% 25%,#ffe9a8,#e08a12 75%);box-shadow:inset 0 -3px 5px rgba(0,0,0,.22),0 3px 4px rgba(0,0,0,.3)}
+.shell .app-foot{position:relative;z-index:5;background:linear-gradient(120deg,#0b2447,#1d4a86 55%,#4a4aa8);color:#fff;font-weight:600;border-top:0;box-shadow:0 -4px 0 #e9b949,0 -10px 16px -8px rgba(11,36,71,.45);text-shadow:0 1px 0 rgba(0,0,0,.4)}
+.home .hero{border:2px solid #fff;box-shadow:0 7px 0 #c99a35,0 18px 26px -14px rgba(11,36,71,.55);margin-bottom:7px}
+.login .lobby-head{box-shadow:0 7px 0 #e3c37a,0 18px 28px -16px rgba(11,36,71,.5)}
+.lobby-head .brand-logo{box-shadow:0 0 0 2px #e8b04a,0 5px 0 2px #b98412,0 12px 14px rgba(15,42,67,.35)}
+@media (prefers-reduced-motion:reduce){.topbar .icon-btn{transition:none}}
+
+/* ---------- Tim Guru BK 3D ---------- */
+.g-kepala{text-align:center}.g-ikon svg{width:92px;height:96px;filter:drop-shadow(0 7px 5px rgba(40,40,90,.3))}
+.g-grid{gap:18px 14px;padding-bottom:8px}
+.g-grid .gk{border:2px solid #fff;border-radius:24px;background:linear-gradient(#fff,#e3f1ff);box-shadow:0 6px 0 #9cc4ee,0 14px 22px -12px rgba(40,40,90,.4);transition:transform .12s,box-shadow .12s}
+.g-grid .gk.saya{background:linear-gradient(#fff,#fff3d1);box-shadow:0 6px 0 #e8c35c,0 14px 22px -12px rgba(40,40,90,.4)}
+.g-grid .gk:active{transform:translateY(5px);box-shadow:0 1px 0 #9cc4ee}
+.g-grid .gk .guru-foto{width:64px;height:64px;border:4px solid #fff;box-shadow:0 0 0 3px #f2b51d,0 5px 0 3px #c48c0c}
+.g-detail header .guru-foto{box-shadow:0 8px 0 #9a6f08,0 16px 22px rgba(0,0,0,.4)}
+.g-detail header a{border:0;background:linear-gradient(#fff,#fff3d6);color:#14213d;box-shadow:0 5px 0 #d9a93f}
+.g-data section h3{display:flex;align-items:center;gap:10px}.g-data section h3 svg{width:38px;height:40px;flex:none;filter:drop-shadow(0 4px 3px rgba(40,40,90,.28))}
+.g-data section dl>div{padding:10px 14px;border:2px solid #fff;border-radius:18px;background:linear-gradient(#fff,#f4f2ff);box-shadow:0 5px 0 #d5d0f0}
+@media (prefers-reduced-motion:reduce){.g-grid .gk{transition:none}}

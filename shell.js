@@ -54,6 +54,40 @@
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[slug] + '</svg>';
   }
 
+  // Ikon 3D menu beranda: sisi tebal (bayangan) + permukaan bergradasi, bentuk sesuai nama aplikasi.
+  function ikonBeranda(slug) {
+    if (!document.getElementById("hm-warna")) {
+      var warna = { b: ["#a9e2ff", "#2f7fd6"], h: ["#b7f3d3", "#1f9e6e"], k: ["#ffe0a8", "#e0861f"], p: ["#ffc3d8", "#dc4a7e"], u: ["#d9ccff", "#6d4fc9"], y: ["#fff3a8", "#eda80f"], r: ["#ffb4a8", "#d93f35"], w: ["#ffffff", "#dfe3f5"] };
+      document.body.insertAdjacentHTML("beforeend", '<svg id="hm-warna" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' + Object.keys(warna).map(function (k) {
+        return '<radialGradient id="hm-' + k + '" cx=".3" cy=".2" r="1"><stop offset="0" stop-color="' + warna[k][0] + '"/><stop offset="1" stop-color="' + warna[k][1] + '"/></radialGradient>'; }).join("") + "</defs></svg>");
+    }
+    var T = { b: "#22609f", h: "#157250", k: "#a9610f", p: "#a82f5b", u: "#4c3598", y: "#b07a06", r: "#9e2a22", w: "#aab0d0" };
+    var B = function (d, w) { return '<path d="' + d + '" fill="' + T[w] + '" transform="translate(0 3)"/><path d="' + d + '" fill="url(#hm-' + w + ')"/>'; };
+    var G = function (d, c, t) { return '<path d="' + d + '" fill="none" stroke="' + (c || "#fff") + '" stroke-width="' + (t || 3.5) + '" stroke-linecap="round" stroke-linejoin="round"/>'; };
+    var R = function (x, y, w, h, c) { return B("M" + x + " " + y + "h" + w + "v" + h + "h" + -w + "z", c); };
+    var O = function (x, y, r, c) { return B("M" + (x - r) + " " + y + "a" + r + " " + r + " 0 1 0 " + 2 * r + " 0a" + r + " " + r + " 0 1 0 " + -2 * r + " 0", c); };
+    var sosok = function (x, y, r, w) { return B("M" + (x - r * 1.4) + " " + (y + r * 2.6) + "q0-" + r * 1.7 + " " + r * 1.4 + "-" + r * 1.7 + "t" + r * 1.4 + " " + r * 1.7 + "z", w) + O(x, y, r, "k"); };
+    var I = {
+      "tim": sosok(11, 17, 6, "h") + sosok(37, 17, 6, "p") + sosok(24, 20, 9, "b"),
+      "orang": sosok(24, 17, 11, "b"),
+      "keluar": R(8, 6, 22, 38, "k") + O(24, 26, 2.5, "y") + G("M24 25h20M36 16l9 9-9 9", "#dc4a7e", 5),
+      "": R(8, 22, 32, 21, "w") + B("M24 5l22 19H2z", "r") + R(19, 29, 10, 14, "k"),
+      "biodata": R(6, 21, 36, 21, "k") + B("M24 8l22 15H2z", "r") + R(20, 30, 8, 12, "u") + R(9, 27, 7, 7, "b") + R(32, 27, 7, 7, "b") + G("M24 8V2h8l-2 3 2 3h-8", "#dc4a7e", 2),
+      "titip-bk": R(8, 20, 32, 22, "k") + R(5, 11, 38, 10, "k") + R(20, 11, 8, 31, "p") + G("M24 10q-13-12-12 0zq13-12 12 0z", "#dc4a7e", 3),
+      "agenda": R(5, 10, 34, 33, "w") + R(5, 10, 34, 10, "r") + G("M13 6v8M31 6v8", "#4c3598", 4) + G("M12 27h6M24 27h6M12 35h6", "#2f7fd6", 4) + B("M36 25c7 0 7 8 8 13l3 4H25l3-4c1-5 1-13 8-13z", "y") + O(36, 45, 3, "k"),
+      "siap-bk": B("M4 10h15l5 6h20v26H4z", "k") + R(10, 14, 28, 18, "w") + B("M3 23h42l-4 20H7z", "y") + G("M18 33l5 5 9-9", "#157250", 4),
+      "pintar-bk": B("M24 4c10 0 16 7 16 15 0 7-7 10-8 17H16c-1-7-8-10-8-17C8 11 14 4 24 4z", "y") + R(17, 36, 14, 9, "u") + G("M20 22l4 6 4-6M24 28v7", "#a9610f", 2.5) + G("M15 17q1-7 8-8"),
+      "aum": G("M30 30l13 13", "#a9610f", 9) + G("M30 30l13 13", "#f0a23a", 5) + O(20, 20, 17, "u") + O(20, 20, 11, "w") + G("M16 17q0-5 5-5t4 6q-4 2-4 5M21 28h.1", "#4c3598", 3.5),
+      "persona": B("M20 6q12-5 26 0 2 24-13 30Q18 30 20 6z", "u") + B("M2 14q13-5 27 0 2 24-13 30Q0 38 2 14z", "y") + G("M9 22h.1M22 22h.1", "#5a3b00", 5) + G("M9 30q7 7 13 0", "#5a3b00", 3),
+      "sosiometri": G("M24 11L9 37h30zM24 11v17M9 37l15-9 15 9", "#8b93c4", 3) + O(24, 11, 9, "p") + O(9, 37, 8, "b") + O(39, 37, 8, "h") + O(24, 28, 5, "y"),
+      "evaluasi": R(5, 30, 9, 13, "b") + R(19, 22, 9, 21, "u") + R(33, 12, 9, 31, "h") + G("M5 21l13-9 7 4 14-12M31 4h8v8", "#dc4a7e", 4),
+      "sipedas": R(8, 8, 32, 36, "h") + R(12, 14, 24, 26, "w") + R(16, 4, 16, 9, "y") + G("M16 22l3 3 5-6M16 32l3 3 5-6M28 23h4M28 33h4", "#157250", 3),
+      "aksara": R(3, 14, 38, 28, "r") + G("M4 16l18 14 18-14", "#fff", 3) + B("M38 3l8 8-18 18-10 3 3-10z", "y") + G("M22 25l-3 6 6-2", "#4c3598", 3),
+      "sobat-bk": B("M8 6h32q5 0 5 5v21q0 5-5 5H22L10 46v-9H8q-5 0-5-5V11q0-5 5-5z", "b") + B("M24 32C10 23 13 12 19 13q4 0 5 4 1-4 5-4c6-1 9 10-5 19z", "p")
+    }[slug] || "";
+    return '<svg viewBox="0 0 48 50" aria-hidden="true">' + I + "</svg>";
+  }
+
   var $ = function (id) { return document.getElementById(id); };
   var session = null, currentSlug = null, frames = {};
 
@@ -178,11 +212,13 @@
   function tileStyle(a) { return "background:linear-gradient(135deg," + a.c[0] + "," + a.c[1] + ")"; }
 
   function buildNav() {
+    $("btn-guru").querySelector(".ico").innerHTML = ikonBeranda("tim");
+    $("btn-logout").querySelector(".ico").innerHTML = ikonBeranda("keluar");
     var nav = $("nav"); nav.textContent = "";
     function item(slug, title, sub, style) {
       var b = document.createElement("button");
       b.className = "nav-item"; b.type = "button"; b.dataset.slug = slug;
-      var i = document.createElement("span"); i.className = "ico"; i.innerHTML = icon(slug); if (style) i.setAttribute("style", style);
+      var i = document.createElement("span"); i.className = "ico"; i.innerHTML = ikonBeranda(slug);
       var t = document.createElement("span"); t.textContent = title;
       if (sub) { var s = document.createElement("small"); s.textContent = sub; t.appendChild(s); }
       b.appendChild(i); b.appendChild(t);
@@ -232,6 +268,8 @@
       $("st-l").textContent = d.laki; $("st-p").textContent = d.perempuan;
       var jumlah = d.laki + d.perempuan, pl = jumlah ? Math.round(d.laki * 100 / jumlah) : 0;
       $("st-pl").textContent = jumlah ? pl + "%" : ""; $("st-pp").textContent = jumlah ? (100 - pl) + "%" : "";
+      $("st-donat").style.setProperty("--l", (d.laki + d.perempuan ? d.laki * 100 / (d.laki + d.perempuan) : 0) + "%");
+      $("st-donat").classList.toggle("ada", d.laki + d.perempuan > 0);
       $("st-bar-l").style.flexGrow = d.laki; $("st-bar-p").style.flexGrow = d.perempuan;
       $("st-catatan").textContent = d.kosong ? d.kosong + " siswa belum mengisi jenis kelamin di Ruang Data." : "";
     }
@@ -333,10 +371,11 @@
     });
     home.appendChild(kotak);
 
-    var bawah = el("div", "bawah"), grid = el("div", "grid menu");
+    var bawah = el("div", "bawah"), grid = el("div", "grid menu tiga-d");
     APPS.forEach(function (a) {
       var c = el("a", "card"); c.href = "#/" + a.slug; c.title = a.desc;
-      var tile = el("div", "tile"); tile.setAttribute("style", tileStyle(a)); tile.innerHTML = icon(a.slug);
+      c.dataset.grup = a.group.split(" ")[0];
+      var tile = el("div", "tile"); tile.innerHTML = ikonBeranda(a.slug);
       var t = el("div", "card-teks"); t.appendChild(el("h3", "", a.name)); t.appendChild(el("p", "sub", a.sub));
       c.appendChild(tile); c.appendChild(t); grid.appendChild(c);
     });
@@ -355,6 +394,7 @@
       '<section class="rekap" aria-label="Rekap siswa">' +
         '<div class="atas"><div><span>Siswa terdaftar</span><b id="st-total">…</b></div>' +
         '<div class="kanan"><span>Jumlah kelas</span><b id="st-kelas">…</b></div></div>' +
+        '<div class="donat3d" id="st-donat" aria-hidden="true"></div>' +
         '<div class="bilah" aria-hidden="true"><i id="st-bar-l"></i><i id="st-bar-p"></i></div>' +
         '<ul><li class="l"><span>Laki-laki</span><b id="st-l">…</b><small id="st-pl"></small></li>' +
         '<li class="p"><span>Perempuan</span><b id="st-p">…</b><small id="st-pp"></small></li></ul>' +
@@ -553,7 +593,9 @@
         persona = d.persona.filter(function (x) { return lolos(x.tahun_ajaran, x.semester, ""); });
     var saya = riwayat.filter(function (r) { return !r.umum; }),
         pel = riwayat.filter(function (r) { return r.sheet === "19_Catatan_Pelanggaran"; }),
-        pre = riwayat.filter(function (r) { return r.sheet === "20_Catatan_Prestasi"; });
+        pre = riwayat.filter(function (r) { return r.sheet === "20_Catatan_Prestasi"; }),
+        sit = riwayat.filter(function (r) { return r.sheet === "titip_sitaan"; }),
+        simpan = sit.filter(function (r) { return r.disimpan; }).length;
     var hit = { hadir: 0, sakit: 0, izin: 0, alpa: 0 };
     absen.forEach(function (a) { var k = String(a.status || "").toLowerCase(); if (k in hit) hit[k]++; });
     var totAbsen = hit.hadir + hit.sakit + hit.izin + hit.alpa;
@@ -577,8 +619,42 @@
       }).join("");
       return '<div class="p-aum"><h4>' + esc(judul) + ': <b>' + esc(dominan || "-") + "</b></h4>" + bars + (tambahan || "") + "</div>";
     };
-    var kartu = function (angka, label, kelas) { return '<div class="p-angka ' + (kelas || "") + '"><b>' + esc(angka) + "</b><span>" + esc(label) + "</span></div>"; };
-    var baris = function (a, b) { return "<div><dt>" + esc(a) + "</dt><dd>" + esc(b || "-") + "</dd></div>"; };
+    // Ikon 3D sesuai nama: bentuk bersisi tebal (bayangan) + permukaan bergradasi.
+    if (!document.getElementById("ik3d-warna")) {
+      var warna = { b: ["#a9e2ff", "#2f7fd6"], h: ["#b7f3d3", "#1f9e6e"], k: ["#ffe0a8", "#e0861f"], p: ["#ffc3d8", "#dc4a7e"], u: ["#d9ccff", "#6d4fc9"], y: ["#fff3a8", "#eda80f"], r: ["#ffb4a8", "#d93f35"] };
+      document.body.insertAdjacentHTML("beforeend", '<svg id="ik3d-warna" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>' + Object.keys(warna).map(function (k) {
+        return '<radialGradient id="ik-' + k + '" cx=".3" cy=".2" r="1"><stop offset="0" stop-color="' + warna[k][0] + '"/><stop offset="1" stop-color="' + warna[k][1] + '"/></radialGradient>'; }).join("") + "</defs></svg>");
+    }
+    var ikon3d = function (label) {
+      var T = { b: "#22609f", h: "#157250", k: "#a9610f", p: "#a82f5b", u: "#4c3598", y: "#b07a06", r: "#9e2a22" };
+      var B = function (d, w) { return '<path d="' + d + '" fill="' + T[w] + '" transform="translate(0 3)"/><path d="' + d + '" fill="url(#ik-' + w + ')"/>'; };
+      var G = function (d, c, t) { return '<path d="' + d + '" fill="none" stroke="' + (c || "#fff") + '" stroke-width="' + (t || 3.5) + '" stroke-linecap="round" stroke-linejoin="round"/>'; };
+      var O = function (x, y, r, w) { return B("M" + (x - r) + " " + y + "a" + r + " " + r + " 0 1 0 " + 2 * r + " 0a" + r + " " + r + " 0 1 0 " + -2 * r + " 0", w); };
+      var kertas = "M10 10h28q4 0 4 4v24q0 4-4 4H10q-4 0-4-4V14q0-4 4-4z", badan = "M10 43q0-17 14-17t14 17z";
+      var I = {
+        "Layanan Anda": B("M6 8h26q4 0 4 4v13q0 4-4 4H18l-9 7v-7H6q-4 0-4-4V12q0-4 4-4z", "b") + B("M24 21h18q4 0 4 4v10q0 4-4 4h-2v6l-8-6h-8q-4 0-4-4V25q0-4 4-4z", "p") + G("M24 30h.1M32 30h.1M40 30h.1", "#fff", 4),
+        "Pelanggaran": B("M24 4q3 0 5 3l16 29q3 7-5 7H8q-8 0-5-7L19 7q2-3 5-3z", "y") + G("M24 16v13M24 36h.1", "#5a3b00", 5),
+        "Prestasi": G("M13 11H6q0 13 11 13M35 11h7q0 13-11 13", "#d99a0c", 4) + B("M13 6h22v13q0 12-11 12T13 19z", "y") + B("M20 30h8v7h7v6H13v-6h7z", "k") + G("M19 12v7q0 4 2 6", "#fff", 3),
+        "Barang disita": B("M8 20h32v22H8z", "k") + B("M5 11h38v10H5z", "k") + B("M20 11h8v31h-8z", "p") + G("M24 10q-13-12-12 0zq13-12 12 0z", "#dc4a7e", 3),
+        "Hadir": B(kertas, "h") + G("M14 27l7 7 13-14", "#fff", 5),
+        "Sakit": B("M18 7a6 6 0 0 1 12 0v22a11 11 0 1 1-12 0z", "b") + O(24, 37, 7, "r") + G("M24 36V14", "#d93f35", 5),
+        "Izin": B(kertas, "k") + G("M9 15l15 13 15-13"),
+        "Alpa": B(kertas, "r") + G("M16 19l16 16M32 19L16 35", "#fff", 5),
+        "Jenis kelamin": O(17, 29, 11, "b") + O(32, 18, 11, "p") + G("M17 29h.1M32 18h.1", "#fff", 7),
+        "Tempat, tgl lahir": B("M7 24h34v19H7z", "p") + B("M11 17h26v9H11z", "y") + G("M7 30q5 6 9 0t8 0 8 0 9 0") + G("M24 16V9", "#2f7fd6", 4) + O(24, 6, 3, "k"),
+        "Agama": B("M4 11q11-5 20 2 9-7 20-2v27q-11-4-20 3-9-7-20-3z", "h") + G("M24 14v26M10 19l8 2M10 27l8 2M38 19l-8 2M38 27l-8 2", "#fff", 2.5),
+        "Alamat": B("M24 3c10 0 17 7 17 16 0 11-17 26-17 26S7 30 7 19C7 10 14 3 24 3z", "r") + O(24, 19, 7, "y"),
+        "No. HP": B("M15 3h18q4 0 4 4v34q0 4-4 4H15q-4 0-4-4V7q0-4 4-4z", "u") + B("M15 10h18v27H15z", "b") + G("M22 41h4"),
+        "Tinggal bersama": B("M10 22h28v21H10z", "k") + B("M24 4l22 19H2z", "r") + B("M19 30h10v13H19z", "u"),
+        "Cita-cita": B("M24 3l6 13 14 2-10 10 3 15-13-8-13 8 3-15L4 18l14-2z", "y") + G("M18 22l4-7", "#fff", 3),
+        "Ayah": B(badan, "b") + O(24, 14, 10, "k") + G("M24 29l-3 9 3 4 3-4z", "#22609f", 3),
+        "Ibu": O(24, 17, 14, "u") + B(badan, "p") + O(24, 16, 9, "k"),
+        "Wali": B("M24 3l18 7v13q0 15-18 22Q6 38 6 23V10z", "u") + O(24, 18, 6, "y") + B("M14 34q1-9 10-9t10 9q-4 5-10 7-6-2-10-7z", "y")
+      }[String(label).replace(/ \d+%$/, "").trim()];
+      return I ? '<svg class="p-ikon" viewBox="0 0 48 50" aria-hidden="true">' + I + "</svg>" : "";
+    };
+    var kartu = function (angka, label, kelas) { return '<div class="p-angka ' + (kelas || "") + '">' + ikon3d(label) + '<b>' + esc(angka) + "</b><span>" + esc(label) + "</span></div>"; };
+    var baris = function (a, b) { return '<div class="p-id">' + ikon3d(a) + "<span><dt>" + esc(a) + "</dt><dd>" + esc(b || "-") + "</dd></span></div>"; };
 
     // opsi filter dari data yang ada
     var tahunSet = {};
@@ -600,7 +676,7 @@
 
     // Timeline riwayat: kategori -> [kelas warna, ikon]
     var KAT = {
-      "19_Catatan_Pelanggaran": ["pel", "⚠️"], "20_Catatan_Prestasi": ["pre", "🏆"],
+      "titip_sitaan": ["pel", "📦"], "19_Catatan_Pelanggaran": ["pel", "⚠️"], "20_Catatan_Prestasi": ["pre", "🏆"],
       "7_Layanan_Individu": ["kon", "💬"], "8_Layanan_Kelompok": ["kon", "👥"], "9_Bimbingan_Kelompok": ["kon", "👥"],
       "10_Konsultasi": ["tin", "🗣️"], "12_Konferensi_Kasus": ["tin", "📋"], "13_Alih_Tangan_Kasus": ["tin", "🔁"],
       "14_Mediasi": ["tin", "⚖️"], "15_Advokasi": ["tin", "🛡️"], "21_Layanan_Kolaborasi": ["tin", "🤝"],
@@ -640,11 +716,12 @@
     var persen = function (n) { return totAbsen ? Math.round(n * 100 / totAbsen) + "%" : ""; };
     var badan =
       '<div class="p-pane" data-pane="ringkas">' +
-        '<div class="p-angka-baris">' + kartu(saya.length, "Layanan Anda") + kartu(pel.length, "Pelanggaran") + kartu(pre.length, "Prestasi") + "</div>" +
+        '<div class="p-angka-baris">' + kartu(saya.length, "Layanan Anda") + kartu(pel.length, "Pelanggaran") + kartu(pre.length, "Prestasi") + kartu(d.sitaanGagal ? "?" : sit.length, "Barang disita") + "</div>" +
+        (d.sitaanGagal ? '<p class="p-kosong">Data barang sitaan gagal dimuat.</p>' : simpan ? "<p><b>⚠️ " + simpan + " barang sitaan masih disimpan di BK.</b></p>" : "") +
         '<h3 class="p-sub">Kehadiran' + (totAbsen ? " (" + totAbsen + " hari tercatat)" : "") + "</h3>" +
         (totAbsen ? '<div class="p-angka-baris">' + kartu(hit.hadir, "Hadir " + persen(hit.hadir), "h") + kartu(hit.sakit, "Sakit " + persen(hit.sakit), "s") +
           kartu(hit.izin, "Izin " + persen(hit.izin), "i") + kartu(hit.alpa, "Alpa " + persen(hit.alpa), "a") + "</div>" : '<p class="p-kosong">Belum ada data absen pada pilihan ini.</p>') +
-        '<p class="p-aturan">Layanan konseling yang tampil hanya yang Anda catat sendiri. Pelanggaran, prestasi, dan persuratan siswa bersifat umum untuk semua guru BK. Data dimuat pukul ' + jam(profilMuat) + ' (tombol ⟳ di atas untuk memuat ulang).</p></div>' +
+        '<p class="p-aturan">Layanan konseling yang tampil hanya yang Anda catat sendiri. Pelanggaran, prestasi, barang sitaan, dan persuratan siswa bersifat umum untuk semua guru BK. Data dimuat pukul ' + jam(profilMuat) + ' (tombol ⟳ di atas untuk memuat ulang).</p></div>' +
       '<div class="p-pane" data-pane="riwayat">' + ringkasKonsul + '<ul class="p-tl">' + tl + "</ul></div>" +
       '<div class="p-pane" data-pane="tes"><h3 class="p-sub">Hasil AUM (persentase per topik masalah)</h3>' + aumHtml +
         '<h3 class="p-sub">Hasil PERSONA</h3>' +
@@ -735,14 +812,14 @@
   }
   function daftarGuru() {
     var urut = guru.filter(function (g) { return g.saya; }).concat(guru.filter(function (g) { return !g.saya; }));
-    $("guru-isi").innerHTML = '<div class="g-kepala"><h2>Tim Guru BK</h2><p>' + guru.length + " guru. Pilih nama untuk melihat data lengkap.</p></div>" +
+    $("guru-isi").innerHTML = '<div class="g-kepala"><span class="g-ikon">' + ikonBeranda("tim") + '</span><h2>Tim Guru BK</h2><p>' + guru.length + " guru. Pilih nama untuk melihat data lengkap.</p></div>" +
       '<div class="g-grid">' + urut.map(kartuGuru).join("") + "</div>";
   }
   function detailGuru(g) {
     var wa = String(g.wa || "").replace(/\D/g, "").replace(/^0/, "62");
     var tgl = /^(\d{4})-(\d\d)-(\d\d)$/.exec(g.tanggal_lahir || "");
     var bagian = function (judul, isi) {
-      return "<section><h3>" + judul + "</h3><dl>" + isi.map(function (x) { return "<div><dt>" + esc(x[0]) + "</dt><dd>" + esc(x[1] || "-") + "</dd></div>"; }).join("") + "</dl></section>";
+      return "<section><h3>" + ikonBeranda({ "Kepegawaian": "siap-bk", "Data pribadi": "orang", "Kontak": "sobat-bk" }[judul]) + judul + "</h3><dl>" + isi.map(function (x) { return "<div><dt>" + esc(x[0]) + "</dt><dd>" + esc(x[1] || "-") + "</dd></div>"; }).join("") + "</dl></section>";
     };
     $("guru-isi").innerHTML = '<button type="button" class="btn ghost g-balik" data-i="-1">‹ Semua guru</button><article class="g-detail"><header>' + foto(g) +
       "<h2>" + esc(g.nama) + "</h2><p>Guru Bimbingan dan Konseling</p><div>" +
