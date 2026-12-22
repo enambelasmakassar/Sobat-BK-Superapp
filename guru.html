@@ -3,6 +3,21 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+// Di HP, tampilan otomatis seperti diperkecil ke 75%
+(function () {
+  var m = document.querySelector('meta[name="viewport"]');
+  if (!m) return;
+  var asli = m.content;
+  function atur() {
+    m.content = screen.width < 600
+      ? asli.replace('width=device-width', 'width=' + Math.round(screen.width / 0.75)).replace(/,\s*initial-scale=[\d.]+/, '')
+      : asli;
+  }
+  atur();
+  window.addEventListener('orientationchange', function () { setTimeout(atur, 300); });
+})();
+</script>
 <title>SOBAT BK — Super App</title>
 <meta name="description" content="Super App SOBAT BK: seluruh aplikasi Bimbingan & Konseling dalam satu pintu masuk.">
 <meta name="theme-color" content="#1e3a8a">
