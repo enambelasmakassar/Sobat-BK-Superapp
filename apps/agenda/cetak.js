@@ -22,7 +22,8 @@ const terbanyak = daftar => Object.entries(daftar.reduce((h, k) => (h[k] = (h[k]
 
 async function buatPdf() {
   const periode = $('c-periode').value, bln = hari.slice(0, 7), sn = senin(hari);
-  const isi = data.filter(a => periode === 'hari' ? a.tanggal === hari : periode === 'minggu' ? a.tanggal >= sn && a.tanggal <= geser(sn, 6) : a.tanggal.startsWith(bln));
+  const [dari, sampai] = periode === 'hari' ? [hari, hari] : periode === 'minggu' ? [sn, geser(sn, 6)] : [bln + '-01', bln + '-31'];
+  const isi = data.filter(a => a.anggota && kena(a, dari, sampai));
   if (!isi.length) return pesan('Tidak ada agenda pada periode ini.', 'gagal');
   const panjang = t => format(t, { day: 'numeric', month: 'long', year: 'numeric' });
   const label = periode === 'hari' ? format(hari, { dateStyle: 'full' }) : periode === 'minggu' ? panjang(sn) + ' – ' + panjang(geser(sn, 6)) : format(hari, { month: 'long', year: 'numeric' });
@@ -49,7 +50,7 @@ async function buatPdf() {
     const siswa = a.siswa.map(s => inisial(s.nama) + (s.kelas ? ' (' + s.kelas + ')' : '')).join(', ');
     const blok = [
       ...potong(a.jenis + (a.judul ? ': ' + a.judul : ''), R - x, 10.5, 'bold').map(t => [t, 10.5, 'bold']),
-      ...[['Siswa', siswa], ['Kelas sasaran', a.kelas], ['Pihak terlibat', a.pihak], ['Tempat', a.tempat]].filter(p => p[1])
+      ...[['Berlangsung', akhirTgl(a) > a.tanggal ? panjang(a.tanggal) + ' – ' + panjang(akhirTgl(a)) : ''], ['Pemilik', a.milik ? '' : a.pemilik_nama], ['Kolaborator', a.kolaborator.map(k => k.nama).join(', ')], ['Siswa', siswa], ['Kelas sasaran', a.kelas], ['Pihak terlibat', a.pihak], ['Tempat', a.tempat]].filter(p => p[1])
         .flatMap(([k, v]) => potong(k + ': ' + v, R - x, 10).map(t => [t, 10])),
       ...($('c-catatan').checked && a.catatan ? potong('Catatan: ' + a.catatan, R - x - 4, 9.5).map(t => [t, 9.5, 'normal', true]) : [])
     ];
@@ -75,21 +76,32 @@ async function buatPdf() {
   const judulBagian = t => { perlu(20); y += 3; gaya(11, 'bold'); doc.text(t, M, y); doc.setDrawColor(0); doc.setLineWidth(0.2); doc.line(M, y + 2, R, y + 2); y += 8; };
   judulBagian('REKAPAN');
   paragraf(`Total ${isi.length} kegiatan: ${n('Selesai')} selesai, ${n('Terjadwal')} terjadwal, ${n('Ditunda')} ditunda, ${n('Batal')} batal.`);
-  for (const [nama, jml] of jenis) {
-    perlu(5); gaya(10); doc.text(nama, M, y); doc.text(String(jml), M + 62, y, { align: 'right' });
-    doc.setFillColor(30, 58, 138); doc.rect(M + 66, y - 3, 100 * jml / jenis[0][1], 3.2, 'F'); y += 5;
+  const lain = jenis.map(x => x[0]).filter(x => !JENIS.includes(x) && x !== 'Kolaborasi');
+  for (const [judul, anggota] of [['Layanan BK', LAYANAN], ['Kegiatan Pendukung', [...PENDUKUNG, 'Kolaborasi']], ['Jenis lama', lain]]) {
+    const baris = jenis.filter(x => anggota.includes(x[0]));
+    if (!baris.length) continue;
+    perlu(14); y += 2; gaya(10, 'bold'); doc.text(judul, M, y); y += 6;
+    for (const [nama, jml] of baris) {
+      perlu(5); gaya(10); doc.text(nama, M, y); doc.text(String(jml), M + 62, y, { align: 'right' });
+      doc.setFillColor(30, 58, 138); doc.rect(M + 66, y - 3, 100 * jml / jenis[0][1], 3.2, 'F'); y += 5;
+    }
   }
 
   // ---------- analisis (dihitung dari data agenda)
   const semuaSiswa = new Set(aktif.flatMap(a => a.siswa.map(s => s.nisn || s.nama + s.kelas)));
   const kelas = terbanyak(aktif.flatMap(a => [...new Set([a.kelas, ...a.siswa.map(s => s.kelas)].filter(Boolean))]));
-  const padat = terbanyak(aktif.map(a => a.tanggal));
-  const tertunggak = isi.filter(a => a.status === 'Ditunda' || (a.status === 'Terjadwal' && a.tanggal < tgl())).length;
+  // Kegiatan beberapa hari dihitung di setiap harinya, hanya di dalam periode cetak
+  const perHari = [];
+  for (const a of aktif) for (let t = a.tanggal > dari ? a.tanggal : dari; t <= akhirTgl(a) && t <= sampai; t = geser(t, 1)) perHari.push(t);
+  const padat = terbanyak(perHari);
+  const utama = (judul, anggota) => { const j = jenis.filter(x => anggota.includes(x[0])); return j.length && `${judul} terbanyak: ${imbang(j)} (${j[0][1]} kegiatan).`; };
+  const tertunggak = isi.filter(a => a.status === 'Ditunda' || (a.status === 'Terjadwal' && akhirTgl(a) < tgl())).length;
   const imbang = j => j.filter(x => x[1] === j[0][1]).map(x => x[0]).join(', ');
   judulBagian('ANALISIS');
   [
     aktif.length && `Keterlaksanaan: ${n('Selesai')} dari ${aktif.length} kegiatan selesai (${Math.round(100 * n('Selesai') / aktif.length)}%), tidak termasuk yang batal.`,
-    jenis.length && `Layanan terbanyak: ${imbang(jenis)} (${jenis[0][1]} kegiatan).`,
+    utama('Layanan BK', LAYANAN),
+    utama('Kegiatan pendukung', [...PENDUKUNG, 'Kolaborasi']),
     kelas.length && `Kelas paling sering dilayani: ${imbang(kelas)} (${kelas[0][1]} kegiatan).`,
     `Jumlah siswa yang tercatat dilayani atau dijadwalkan: ${semuaSiswa.size} orang.`,
     periode !== 'hari' && padat.length && `Hari terpadat: ${format(padat[0][0], { weekday: 'long', day: 'numeric', month: 'long' })} (${padat[0][1]} kegiatan).`,

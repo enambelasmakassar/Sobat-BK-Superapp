@@ -63,6 +63,8 @@ input,select,textarea{box-shadow:inset 0 2px 4px rgba(120,70,30,.12)}
 .stat{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.stat div{padding:10px 8px;font-size:12.5px}.ik{width:44px;height:46px}.stat b{font-size:24px}
 .bar button{flex:1;padding:10px 8px}#cari-agenda{flex-basis:100%}#kal button{padding:9px 0}.cepat{padding:8px 12px}}
 @media(prefers-reduced-motion:reduce){button{transition:none}}
+.kolab{display:flex;flex-wrap:wrap;gap:6px 16px}.kolab label{font-weight:400}
+@media(max-width:900px),(pointer:coarse){.catatan,.padat .catatan{display:block;-webkit-line-clamp:unset;overflow:visible}}
 </style></head><body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><radialGradient id="ag-k" cx=".3" cy=".2" r="1"><stop offset="0" stop-color="#ffe0a8"/><stop offset="1" stop-color="#e0661f"/></radialGradient><radialGradient id="ag-u" cx=".3" cy=".2" r="1"><stop offset="0" stop-color="#d9ccff"/><stop offset="1" stop-color="#6d4fc9"/></radialGradient><radialGradient id="ag-h" cx=".3" cy=".2" r="1"><stop offset="0" stop-color="#b7f3d3"/><stop offset="1" stop-color="#1f9e6e"/></radialGradient><radialGradient id="ag-y" cx=".3" cy=".2" r="1"><stop offset="0" stop-color="#fff3a8"/><stop offset="1" stop-color="#eda80f"/></radialGradient><radialGradient id="ag-w" cx=".3" cy=".2" r="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dfe3f5"/></radialGradient></defs></svg><main>
 <header><div class="judul"><svg class="ik" viewBox="0 0 48 50" aria-hidden="true"><path d="M5 9h38v35H5z" fill="#aab0d0" transform="translate(0 3)"/><path d="M5 9h38v35H5z" fill="url(#ag-w)"/><path d="M5 9h38v11H5z" fill="#a94a10" transform="translate(0 3)"/><path d="M5 9h38v11H5z" fill="url(#ag-k)"/><path d="M14 5v9M34 5v9" fill="none" stroke="#4c3598" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 28h5M22 28h5M31 28h5M13 36h5M22 36h5" fill="none" stroke="#e0661f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><div><h1>Agenda Guru BK</h1><p id="hariini"></p></div></div><button id="baru">+ Agenda baru</button></header>
 <div class="info-atas" id="info" role="status" hidden></div>
@@ -76,12 +78,13 @@ input,select,textarea{box-shadow:inset 0 2px 4px rgba(120,70,30,.12)}
 <input type="search" id="cari-agenda" placeholder="Cari siswa atau kegiatan bulan ini" aria-label="Cari agenda"></div>
 <div id="daftar" aria-live="polite">Memuat…</div></section></div></main>
 <dialog id="dlg"><form id="form"><div class="form">
-<div><label>Tanggal</label><input type="date" name="tanggal" required></div>
+<div><label>Tanggal mulai</label><input type="date" name="tanggal" required></div>
+<div><label>Tanggal selesai</label><input type="date" name="tanggal_selesai" required></div>
 <div><label>Jam mulai</label><input type="time" name="jam"></div>
 <div><label>Jam akhir (boleh kosong)</label><input type="time" name="jam_akhir"></div>
 <div><label>Jenis layanan</label><select name="jenis"></select></div>
 <div><label>Status</label><select name="status"><option>Terjadwal</option><option>Selesai</option><option>Ditunda</option><option>Batal</option></select></div>
-<div class="penuh"><label>Judul / keperluan</label><input name="judul" placeholder="Isi juga di sini jika jenisnya Lainnya"></div>
+<div class="penuh"><label>Judul / keperluan</label><input name="judul"></div>
 <div><label>Siswa (saring kelas)</label><select id="kls"></select></div>
 <div><label>Nama siswa</label><input id="cari" list="opsi" placeholder="Ketik nama lalu pilih"><datalist id="opsi"></datalist></div>
 <div id="chips" class="penuh"></div>
@@ -89,6 +92,7 @@ input,select,textarea{box-shadow:inset 0 2px 4px rgba(120,70,30,.12)}
 <div><label>Tempat</label><input name="tempat"></div>
 <div class="penuh"><label>Orang tua / guru / pihak luar</label><input name="pihak"></div>
 <div class="penuh"><label>Catatan kecil</label><textarea name="catatan" rows="3" maxlength="3000"></textarea></div>
+<div class="penuh"><label>Kolaborator</label><div id="kolab" class="kolab"></div></div>
 </div>
 <div class="form" id="ulang-kotak" style="margin-top:12px"><div><label>Ulangi</label><select name="ulang"><option value="0">Tidak diulang</option><option value="7">Setiap minggu</option><option value="14">Setiap 2 minggu</option></select></div>
 <div id="sampai-kotak"><label>Sampai tanggal</label><input type="date" name="sampai"></div><small id="jumlah" class="penuh"></small></div>
@@ -107,7 +111,12 @@ input,select,textarea{box-shadow:inset 0 2px 4px rgba(120,70,30,.12)}
 <script src="../../shared/identitas.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
-const JENIS = ['Bimbingan Klasikal','Bimbingan Lintas Kelas','Bimbingan Kelompok','Konseling Individu','Konseling Kelompok','Konsultasi','Kunjungan Rumah','Konferensi Kasus','Mediasi','Advokasi','Alih Tangan Kasus','Kolaborasi','Dukungan Sistem','Kegiatan Non-BK','Lainnya'];
+const LAYANAN = ['Bimbingan Klasikal','Bimbingan Lintas Kelas','Bimbingan Kelompok','Konseling Individu','Konseling Kelompok','Konsultasi','Mediasi','Advokasi','Konferensi Kasus','Kunjungan Rumah','Alih Tangan Kasus','Asesmen Kebutuhan'];
+const PENDUKUNG = ['Kolaborasi Pihak Terkait','Rapat','Workshop/Seminar','Webinar','Pengembangan Media BK','Administrasi dan Pelaporan'];
+const JENIS = [...LAYANAN, ...PENDUKUNG];
+const akhirTgl = a => a.tanggal_selesai || a.tanggal;
+const kena = (a, dari, sampai = dari) => a.tanggal <= sampai && akhirTgl(a) >= dari;
+let guru = null, menunggu = [];
 const $ = id => document.getElementById(id), form = $('form'), f = form.elements;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const tgl = (n = 0) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('en-CA'); };
@@ -150,15 +159,16 @@ const tanya = teks => new Promise(ok => {
   d.showModal();
 });
 function ingatkan() {
-  const hariIni = simpanan.filter(a => a.tanggal === tgl()), tunggu = hariIni.filter(a => a.status === 'Terjadwal');
+  const hariIni = simpanan.filter(a => a.anggota && kena(a, tgl())), tunggu = hariIni.filter(a => a.status === 'Terjadwal');
   const lanjut = tunggu.find(a => a.jam && menit(a.jam) >= kini());
-  const lewat = tunggu.filter(a => a.jam && menit(a.jam_akhir || a.jam) < kini()).length;
-  const booking = simpanan.filter(a => a.id_booking && !a.id).length;
-  $('info').hidden = !(hariIni.length || booking);
+  const lewat = tunggu.filter(a => a.jam && akhirTgl(a) === tgl() && menit(a.jam_akhir || a.jam) < kini()).length;
+  const booking = simpanan.filter(a => a.milik && a.id_booking && !a.id).length;
+  $('info').hidden = !(hariIni.length || booking || menunggu.length);
   $('info').textContent = ['Hari ini ada ' + hariIni.length + ' agenda.',
     lanjut ? 'Berikutnya pukul ' + pukul(lanjut.jam) + ': ' + lanjut.jenis + '.' : '',
     lewat ? lewat + ' sudah lewat jamnya dan belum ditandai selesai.' : '',
-    booking ? booking + ' booking siswa belum dicatat.' : ''].filter(Boolean).join(' ');
+    booking ? booking + ' booking siswa belum dicatat.' : '',
+    menunggu.length ? 'Permintaan kolaborasi menunggu persetujuan Anda pada agenda tanggal ' + menunggu.map(t => format(t, { day: 'numeric', month: 'short' })).join(', ') + '.' : ''].filter(Boolean).join(' ');
   // Semua agenda yang segera dimulai digabung dalam satu kartu pengingat
   const dekat = tunggu.filter(a => a.jam && menit(a.jam) >= kini() && menit(a.jam) - kini() <= 15);
   const kunci = a => [a.id || a.id_booking, a.tanggal, a.jam].join('|');
@@ -172,11 +182,11 @@ setInterval(ingatkan, 30000);
 function cekBentrok() {
   const mulai = f.jam.value, habis = a => a.jam_akhir ? menit(a.jam_akhir) : menit(a.jam) + 1;
   const x = { jam: mulai, jam_akhir: f.jam_akhir.value };
-  const kena = mulai ? data.filter(a => a.jam && a.tanggal === f.tanggal.value && ['Terjadwal', 'Selesai'].includes(a.status)
+  const tabrak = mulai ? data.filter(a => a.anggota && a.jam && kena(a, f.tanggal.value, f.tanggal_selesai.value || f.tanggal.value) && ['Terjadwal', 'Selesai'].includes(a.status)
     && !(edit.id && a.id === edit.id) && !(edit.id_booking && a.id_booking === edit.id_booking)
     && menit(a.jam) < habis(x) && menit(mulai) < habis(a)) : [];
-  $('bentrok').hidden = !kena.length;
-  $('bentrok').textContent = '⚠️ Jadwal bentrok dengan ' + kena.map(a => a.jenis + ' (' + rentang(a) + ')').join(', ') + '. Agenda tetap bisa disimpan.';
+  $('bentrok').hidden = !tabrak.length;
+  $('bentrok').textContent = '⚠️ Jadwal bentrok dengan ' + tabrak.map(a => a.jenis + ' (' + rentang(a) + ')').join(', ') + '. Agenda tetap bisa disimpan.';
 }
 const galat = teks => { $('galat').textContent = teks; $('galat').hidden = !teks; };
 
@@ -193,7 +203,7 @@ function cekUlang() {
 }
 function tindakLanjut(a) {
   buka({ tanggal: geser(a.tanggal > tgl() ? a.tanggal : tgl(), 7), jam: a.jam, jam_akhir: a.jam_akhir, jenis: a.jenis,
-    judul: a.judul.startsWith('Tindak lanjut') ? a.judul : 'Tindak lanjut: ' + (a.judul.replace(/^Booking \(.*?\): /, '') || a.jenis),
+    judul: (a.judul || '').startsWith('Tindak lanjut') ? a.judul : 'Tindak lanjut: ' + ((a.judul || '').replace(/^Booking \(.*?\): /, '') || a.jenis),
     siswa: a.siswa, kelas: a.kelas, pihak: a.pihak, tempat: a.tempat });
 }
 
@@ -205,7 +215,9 @@ async function muat() {
   try {
     const hasil = await api('daftar', { dari: awal, sampai: geser(awal, 41) });
     if (ini !== nomor) return;
-    data = hasil; siap = true; gambar();
+    const tunggu = await api('permintaan');
+    if (ini !== nomor) return;
+    menunggu = tunggu; data = hasil; siap = true; gambar();
   } catch (e) { if (ini === nomor) $('daftar').textContent = e.message; }
 }
 function pilihHari(t) {
@@ -216,18 +228,21 @@ function pilihHari(t) {
 
 function kartu(a) {
   const nama = a.siswa.map(s => inisial(s.nama) + (s.kelas ? ' (' + s.kelas + ')' : '')).join(', ');
-  const i = data.indexOf(a);
+  const i = data.indexOf(a), hr = t => format(t, { day: 'numeric', month: 'short' });
+  const tim = [a.milik ? '' : 'Oleh ' + a.pemilik_nama, a.kolaborator.length ? 'Kolaborator: ' + a.kolaborator.map(k => k.nama).join(', ') : ''].filter(Boolean).join(' · ');
   return `<div class="kartu ${esc(a.status)}" data-i="${i}">
     <span class="jam">${esc(rentang(a))}</span>
-    <button class="info"><b>${esc(a.jenis)}</b><br>${esc(a.judul)}<small>${esc([nama, a.kelas, a.pihak, a.tempat].filter(Boolean).join(', '))}</small>${a.catatan ? `<span class="catatan">📝 ${esc(a.catatan)}</span>` : ''}</button>
+    <button class="info"><b>${esc(a.jenis)}</b><br>${esc(a.judul)}<small>${esc([akhirTgl(a) > a.tanggal ? hr(a.tanggal) + ' – ' + hr(akhirTgl(a)) : '', nama, a.kelas, a.pihak, a.tempat].filter(Boolean).join(', '))}</small>${tim ? `<small>🤝 ${esc(tim)}</small>` : ''}${a.catatan ? `<span class="catatan">📝 ${esc(a.catatan)}</span>` : ''}</button>
     <span class="lencana">${a.id_booking && !a.id ? 'Booking siswa' : esc(a.status)}</span>
-    ${a.status === 'Terjadwal' || a.status === 'Ditunda' ? '<button class="cepat" data-s="Selesai">✓ Selesai</button>' : ''}
-    ${a.status === 'Terjadwal' ? '<button class="cepat" data-s="Ditunda">Tunda</button>' : ''}
-    ${a.status !== 'Batal' ? '<button class="cepat" data-lanjut>↪ Tindak lanjut</button>' : ''}</div>`;
+    ${a.milik && (a.status === 'Terjadwal' || a.status === 'Ditunda') ? '<button class="cepat" data-s="Selesai">✓ Selesai</button>' : ''}
+    ${a.milik && a.status === 'Terjadwal' ? '<button class="cepat" data-s="Ditunda">Tunda</button>' : ''}
+    ${a.anggota && a.status !== 'Batal' ? '<button class="cepat" data-lanjut>↪ Tindak lanjut</button>' : ''}
+    ${a.anggota ? '' : a.menunggu ? '<span class="lencana">Menunggu persetujuan</span>' : '<button class="cepat" data-k="ikut">🤝 Ikut kolaborasi</button>'}
+    ${a.minta.map(m => `<span>${esc(m.nama)} ingin ikut <button class="cepat" data-k="setujui" data-u="${esc(m.username)}">Setujui</button> <button class="cepat" data-k="tolak" data-u="${esc(m.username)}">Tolak</button></span>`).join('')}</div>`;
 }
 
 function gambar() {
-  const bln = hari.slice(0, 7), awal = senin(bln + '-01'), sebulan = data.filter(a => a.tanggal.startsWith(bln));
+  const bln = hari.slice(0, 7), awal = senin(bln + '-01'), sebulan = data.filter(a => kena(a, bln + '-01', bln + '-31'));
   $('filter').value = hari;
   if (siap && tgl() >= awal && tgl() <= geser(awal, 41)) simpanan = data;
   ingatkan();
@@ -236,28 +251,31 @@ function gambar() {
   document.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('aktif', b.dataset.v === tampil));
   $('kal').innerHTML = ['Sn','Sl','Rb','Km','Jm','Sb','Mg'].map(h => `<small>${h}</small>`).join('') +
     Array.from({ length: 42 }, (_, n) => {
-      const t = geser(awal, n), c = [t.startsWith(bln) ? '' : 'luar', data.some(a => a.tanggal === t) ? 'ada' : '', t === hari ? 'aktif' : ''].join(' ');
+      const t = geser(awal, n), c = [t.startsWith(bln) ? '' : 'luar', data.some(a => kena(a, t)) ? 'ada' : '', t === hari ? 'aktif' : ''].join(' ');
       return `<button class="${c}" data-tgl="${t}" aria-label="${format(t, { dateStyle: 'full' })}">${+t.slice(8)}</button>`;
     }).join('');
-  const n = fn => siap ? sebulan.filter(fn).length : '–';
+  const n = fn => siap ? data.filter(fn).length : '–';
   const IKON = { 'Tanggal dipilih': '<svg class="ik" viewBox="0 0 48 50" aria-hidden="true"><path d="M5 9h38v35H5z" fill="#aab0d0" transform="translate(0 3)"/><path d="M5 9h38v35H5z" fill="url(#ag-w)"/><path d="M5 9h38v11H5z" fill="#a94a10" transform="translate(0 3)"/><path d="M5 9h38v11H5z" fill="url(#ag-k)"/><path d="M14 5v9M34 5v9" fill="none" stroke="#4c3598" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 28h5M22 28h5M31 28h5M13 36h5M22 36h5" fill="none" stroke="#e0661f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>', 'Booking belum dicatat': '<svg class="ik" viewBox="0 0 48 50" aria-hidden="true"><path d="M24 6c13 0 12 14 14 24l5 7H5l5-7C12 20 11 6 24 6z" fill="#b07a06" transform="translate(0 3)"/><path d="M24 6c13 0 12 14 14 24l5 7H5l5-7C12 20 11 6 24 6z" fill="url(#ag-y)"/><path d="M18 39h12q-1 8-6 8t-6-8z" fill="#a94a10" transform="translate(0 3)"/><path d="M18 39h12q-1 8-6 8t-6-8z" fill="url(#ag-k)"/><path d="M17 17q2-5 6-6" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>', 'Selesai bulan ini': '<svg class="ik" viewBox="0 0 48 50" aria-hidden="true"><path d="M24 4a21 21 0 1 0 .1 0z" fill="#157250" transform="translate(0 3)"/><path d="M24 4a21 21 0 1 0 .1 0z" fill="url(#ag-h)"/><path d="M14 25l7 7 13-14" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg>', 'Ditunda bulan ini': '<svg class="ik" viewBox="0 0 48 50" aria-hidden="true"><path d="M10 4h28v7H10zM10 39h28v7H10z" fill="#4c3598" transform="translate(0 3)"/><path d="M10 4h28v7H10zM10 39h28v7H10z" fill="url(#ag-u)"/><path d="M13 11h22q0 10-8 14 8 4 8 14H13q0-10 8-14-8-4-8-14z" fill="#aab0d0" transform="translate(0 3)"/><path d="M13 11h22q0 10-8 14 8 4 8 14H13q0-10 8-14-8-4-8-14z" fill="url(#ag-w)"/><path d="M17 39q1-7 7-9 6 2 7 9zM18 16h12l-6 7z" fill="#b07a06" transform="translate(0 3)"/><path d="M17 39q1-7 7-9 6 2 7 9zM18 16h12l-6 7z" fill="url(#ag-y)"/></svg>' };
   $('stat').innerHTML = [
-    ['Tanggal dipilih', n(a => a.tanggal === hari), '#c2410c'],
-    ['Booking belum dicatat', n(a => a.id_booking && !a.id), '#7c3aed'],
-    ['Selesai bulan ini', n(a => a.status === 'Selesai'), '#059669'],
-    ['Ditunda bulan ini', n(a => a.status === 'Ditunda'), '#d97706']
+    ['Tanggal dipilih', n(a => kena(a, hari)), '#c2410c'],
+    ['Booking belum dicatat', n(a => a.milik && sebulan.includes(a) && a.id_booking && !a.id), '#7c3aed'],
+    ['Selesai bulan ini', n(a => a.anggota && sebulan.includes(a) && a.status === 'Selesai'), '#059669'],
+    ['Ditunda bulan ini', n(a => a.anggota && sebulan.includes(a) && a.status === 'Ditunda'), '#d97706']
   ].map(([l, v, w]) => `<div style="--w:${w}">${IKON[l]}${l}<b>${v}</b></div>`).join('');
   if (!siap) { $('daftar').textContent = 'Memuat…'; return; }
 
   const q = $('cari-agenda').value.trim().toLowerCase(), dari = senin(hari);
-  const isi = q ? sebulan.filter(a => [a.jenis, a.judul, a.kelas, a.pihak, a.tempat, ...a.siswa.map(s => s.nama)].join(' ').toLowerCase().includes(q))
-    : tampil === 'bulan' ? sebulan
-    : data.filter(a => tampil === 'hari' ? a.tanggal === hari : a.tanggal >= dari && a.tanggal <= geser(dari, 6));
+  const mulai = q || tampil === 'bulan' ? bln + '-01' : tampil === 'hari' ? hari : dari;
+  const posisi = a => a.tanggal > mulai ? a.tanggal : mulai;
+  const isi = (q ? sebulan.filter(a => [a.jenis, a.judul, a.kelas, a.pihak, a.tempat, a.pemilik_nama, ...a.siswa.map(s => s.nama)].join(' ').toLowerCase().includes(q))
+    : tampil === 'bulan' ? [...sebulan]
+    : data.filter(a => tampil === 'hari' ? kena(a, hari) : kena(a, dari, geser(dari, 6))))
+    .sort((x, y) => (posisi(x) + (x.jam || '99')).localeCompare(posisi(y) + (y.jam || '99')));
   let lalu = '';
   $('daftar').innerHTML = isi.map(a => {
-    const judul = a.tanggal === lalu ? '' : `<h2>${format(a.tanggal, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>`;
-    lalu = a.tanggal;
-    const padat = isi.filter(x => x.tanggal === a.tanggal).length > 5;
+    const t = posisi(a), judul = t === lalu ? '' : `<h2>${format(t, { weekday: 'long', day: 'numeric', month: 'long' })}</h2>`;
+    lalu = t;
+    const padat = isi.filter(x => posisi(x) === t).length > 5;
     return judul + (padat ? kartu(a).replace('class="kartu ', 'class="kartu padat ') : kartu(a));
   }).join('') || `<div class="kosong">${q ? 'Tidak ada agenda yang cocok.' : 'Belum ada agenda. Tekan “+ Agenda baru” untuk mengisi.'}</div>`;
 }
@@ -269,14 +287,35 @@ function opsi() {
   $('opsi').innerHTML = siswa.filter(s => !$('kls').value || s.kelas === $('kls').value)
     .map(s => `<option value="${esc(s.nama_lengkap + ' — ' + s.kelas + ' — ' + s.nisn)}">`).join('');
 }
+function pilihanKolab(a) {
+  const baca = !!a.id && !a.milik, ada = (a.kolaborator || []).map(k => k.username);
+  $('kolab').innerHTML = baca ? esc((a.kolaborator || []).map(k => k.nama).join(', ') || '-')
+    : (guru || []).map(g => `<label><input type="checkbox" name="kolab" value="${esc(g.username)}"${ada.includes(g.username) ? ' checked' : ''}> ${esc(g.nama)}</label>`).join('') || 'Memuat…';
+}
+function tinggiCatatan() {
+  const t = f.catatan; t.style.height = 'auto'; t.style.height = t.scrollHeight + t.offsetHeight - t.clientHeight + 'px';
+}
 async function buka(a) {
   edit = a; pilih = [...(a.siswa || [])]; form.reset(); chips();
-  for (const k of ['tanggal','jenis','judul','kelas','pihak','tempat','catatan','status']) if (a[k]) f[k].value = a[k];
+  [...f.jenis.querySelectorAll('[data-lama]')].forEach(o => o.remove());
+  if (a.jenis && !JENIS.includes(a.jenis)) {
+    const o = new Option(a.id ? a.jenis + ' (jenis lama)' : '— pilih jenis layanan —', a.id ? a.jenis : ''); o.dataset.lama = 1;
+    f.jenis.prepend(o); f.jenis.value = o.value;
+  }
+  for (const k of ['tanggal','jenis','judul','kelas','pihak','tempat','catatan','status']) if (a[k] && (k !== 'jenis' || JENIS.includes(a[k]))) f[k].value = a[k];
+  f.tanggal_selesai.value = akhirTgl(a);
   f.jam.value = (a.jam || '').slice(0, 5);
   f.jam_akhir.value = (a.jam_akhir || '').slice(0, 5);
   galat(''); $('ulang-kotak').hidden = !!(a.id || a.id_booking); cekUlang(); cekBentrok();
-  $('hapus').hidden = !a.id;
+  const baca = !!a.id && !a.milik;
+  pilihanKolab(a);
+  [...form.elements].forEach(el => el.disabled = baca && el.id !== 'tutup');
+  form.querySelector('.utama').hidden = baca;
+  if (baca) $('bentrok').hidden = true;
+  $('hapus').hidden = !a.id || baca;
   $('dlg').showModal();
+  tinggiCatatan();
+  if (!guru && !baca) api('guru').then(g => { guru = g; pilihanKolab(edit); }).catch(e => galat(e.message));
   if (!siswa.length) try {
     siswa = await api('siswa');
     $('kls').innerHTML = '<option value="">Semua kelas</option>' + [...new Set(siswa.map(s => s.kelas))].map(k => `<option>${esc(k)}</option>`).join('');
@@ -284,7 +323,8 @@ async function buka(a) {
   } catch (e) { galat(e.message); }
 }
 
-f.jenis.innerHTML = JENIS.map(j => `<option>${j}</option>`).join('');
+f.jenis.innerHTML = [['Layanan BK', LAYANAN], ['Kegiatan Pendukung', PENDUKUNG]].map(([g, d]) => `<optgroup label="${g}">${d.map(j => `<option>${j}</option>`).join('')}</optgroup>`).join('');
+f.tanggal.addEventListener('change', () => { if (f.tanggal_selesai.value < f.tanggal.value) f.tanggal_selesai.value = f.tanggal.value; });
 document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => pilihHari(tgl(+b.dataset.t)));
 document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { tampil = b.dataset.v; $('cari-agenda').value = ''; gambar(); });
 document.querySelectorAll('[data-b]').forEach(b => b.onclick = () => { const d = obj(hari.slice(0, 8) + '01'); d.setMonth(d.getMonth() + +b.dataset.b); pilihHari(iso(d)); });
@@ -296,11 +336,16 @@ $('daftar').onclick = async e => {
   const k = e.target.closest('.kartu'); if (!k) return;
   const a = data[k.dataset.i], cepat = e.target.closest('[data-s]');
   if (!a) return;
-  if (cepat) {
+  const kol = e.target.closest('[data-k]');
+  if (kol) {
+    kol.disabled = true;
+    try { await api(kol.dataset.k, { id: a.id, rekan: kol.dataset.u }); pesan(kol.dataset.k === 'ikut' ? 'Permintaan dikirim ke pemilik agenda.' : 'Tersimpan.'); muat(); }
+    catch (err) { pesan(err.message, 'gagal'); kol.disabled = false; }
+  } else if (cepat) {
     cepat.disabled = true;
     const tombol = k.querySelectorAll('.cepat'); tombol.forEach(b => b.disabled = true);
     try {
-      const hasil = await api('simpan', { data: { ...a, status: cepat.dataset.s } });
+      const hasil = a.id ? await api('status', { id: a.id, status: cepat.dataset.s }) : await api('simpan', { data: { ...a, status: cepat.dataset.s } });
       a.id = hasil?.id ?? a.id; a.status = cepat.dataset.s; gambar();
       pesan('Agenda ditandai ' + a.status.toLowerCase() + '.');
     } catch (err) { pesan(err.message, 'gagal'); tombol.forEach(b => b.disabled = false); }
@@ -315,8 +360,8 @@ $('cari').oninput = e => {
   if (!pilih.some(p => p.nisn === s.nisn)) pilih.push({ nisn: s.nisn, nama: s.nama_lengkap, kelas: s.kelas });
   e.target.value = ''; chips();
 };
-$('chips').onclick = e => { const c = e.target.closest('.chip'); if (c) { pilih.splice(c.dataset.i, 1); chips(); } };
-form.addEventListener('input', () => { cekUlang(); cekBentrok(); });
+$('chips').onclick = e => { const c = e.target.closest('.chip'); if (c && !(edit.id && !edit.milik)) { pilih.splice(c.dataset.i, 1); chips(); } };
+form.addEventListener('input', () => { tinggiCatatan(); cekUlang(); cekBentrok(); });
 form.onsubmit = async e => {
   e.preventDefault();
   if (f.jam_akhir.value && (!f.jam.value || f.jam_akhir.value <= f.jam.value)) return galat('Jam akhir harus sesudah jam mulai.');
@@ -326,7 +371,8 @@ form.onsubmit = async e => {
     return galat(ulang.length ? 'Paling banyak 26 agenda sekali simpan. Perpendek tanggal akhirnya.' : 'Isi “Sampai tanggal” dengan tanggal pengulangan berikutnya atau sesudahnya.');
   const tombol = form.querySelector('.utama'); tombol.disabled = true;
   try {
-    const d = { ...Object.fromEntries(new FormData(form)), siswa: pilih, id: edit.id, id_booking: edit.id_booking };
+    const d = { ...Object.fromEntries(new FormData(form)), siswa: pilih, kolaborator: new FormData(form).getAll('kolab'), id: edit.id, id_booking: edit.id_booking };
+    if (!guru) d.kolaborator = edit.kolaborator || [];
     const hasil = await api('simpan', { data: { ...d, tanggal_ulang: ulang } });
     $('dlg').close(); hari = d.tanggal; muat(); pesan(hasil?.jumlah > 1 ? hasil.jumlah + ' agenda tersimpan.' : 'Agenda tersimpan.');
   } catch (err) { galat(err.message); }
