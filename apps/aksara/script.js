@@ -6,10 +6,35 @@
 
         // URL Apps Script LAMA -- SENGAJA masih dipakai, HANYA untuk upload berkas PDF
         // ke Google Drive (action: 'uploadBerkas'). Semua action lain sudah pindah ke atas.
-        const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwQYpTvBPenGltffao7waUrkVsi53Oy7cYW0YOqjNMAOJ_XcHkI6KiV0ABsBXFCneJV/exec"; 
+        const APPS_SCRIPT_URL = "-"; 
         // ==========================================
 
         const { useState, useEffect, useRef } = React;
+
+        // Peta username -> nama guru (diisi dari server). Data surat tetap menyimpan username.
+        let PETA_NAMA_GURU = {};
+/* ----- Kirim ke server: anggap gagal kalau server menolak ----- */
+async function kirimServer(isi) {
+    const res = await fetch(AKSARA_API_URL, { method: 'POST', body: JSON.stringify(isi) });
+    const hasil = await res.json();
+    if (hasil.status === 'error' || hasil.success === false) {
+        const err = new Error(hasil.code === 'SESI_HABIS' ? 'Data BELUM tersimpan atau terhapus. Sesi login sudah habis, silakan logout lalu login ulang. Salin dulu isian yang panjang.' : (hasil.message || 'Server menolak permintaan.'));
+        err.dariServer = true;
+        throw err;
+    }
+    return hasil;
+}
+function pesanGagal(e, cadangan) { return e && e.dariServer ? e.message : cadangan; }
+
+/* ----- Cache data di perangkat ----- */
+var KUNCI_CACHE = 'aksara_cache_v1';
+function hapusCache() { try { localStorage.removeItem(KUNCI_CACHE); } catch (e) {} }
+function bacaCache(user) { try { var c = JSON.parse(localStorage.getItem(KUNCI_CACHE)); return c && c.user === user && c.data ? c : null; } catch (e) { return null; } }
+function simpanCache(user, data, waktu) { try { localStorage.setItem(KUNCI_CACHE, JSON.stringify({ user: user, waktu: waktu, data: data })); } catch (e) { hapusCache(); } }
+function formatWaktu(w) { return w ? new Date(w).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'; }
+
+
+        const namaGuru = (u) => PETA_NAMA_GURU[String(u || '').trim().toLowerCase()] || u;
 
         // --- ICONS ---
         const IconBase = ({ children, size = 24, className = "" }) => (<svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>{children}</svg>);
@@ -568,7 +593,7 @@
                     nipPenandaTangan: '-'
                 };
 
-                fetch(AKSARA_API_URL, { method: 'POST', body: JSON.stringify({ action: 'saveLetter', payload }) });
+                kirimServer({ action: 'saveLetter', payload }).then(hapusCache).catch(e => Swal.fire('Gagal!', pesanGagal(e, 'Data kunjungan belum tersimpan.'), 'error'));
                 if (setLetters && letters) { setLetters([payload, ...letters]); }
 
                 setView('success');
@@ -757,7 +782,7 @@
             const [activeTab, setActiveTab] = useState('dashboard');
             const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
             const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-            const [itemsPerPage, setItemsPerPage] = useState(5);
+            const [itemsPerPage, setItemsPerPage] = useState(10);
             const [currentPage, setCurrentPage] = useState(1);
             
             const [schoolData, setSchoolData] = useState({
@@ -804,9 +829,26 @@
 
             useEffect(() => {
                 if (currentUser && AKSARA_API_URL !== "PASTE_URL_APPS_SCRIPT_DISINI") {
-                    fetchData();
+                    muatData();
                 }
             }, [currentUser]);
+
+            const [diperbarui, setDiperbarui] = useState(null);
+            const terapkan = (data) => {
+                PETA_NAMA_GURU = data.namaGuru || {};
+                setLetters(data.letters || []);
+                if (data.school) setSchoolData(data.school);
+                if (data.students) setStudents(data.students);
+                if (data.classes) setClasses(data.classes);
+                if (data.officials) setOfficials(data.officials);
+                if (data.suratKeluar) setSuratKeluar(data.suratKeluar);
+                if (data.suratMasuk) setSuratMasuk(data.suratMasuk);
+                if (data.skTemplates) setSkTemplates(data.skTemplates);
+            };
+            const muatData = () => {
+                const c = bacaCache(currentUser.username);
+                if (c) { terapkan(c.data); setDiperbarui(c.waktu); } else { fetchData(); }
+            };
 
             const fetchData = async () => {
                 setLoadingState({ isLoading: true, message: 'Sinkronisasi Data...' });
@@ -815,19 +857,10 @@
                     const result = await response.json();
                     
                     if (result.status === 'success') {
-                        // Data Surat & Sekolah
-                        setLetters(result.data.letters || []);
-                        if (result.data.school) {
-                            setSchoolData(result.data.school);
-                        }
-                        // DATA BARU: Simpan ke state
-                        if (result.data.students) setStudents(result.data.students);
-                        if (result.data.classes) setClasses(result.data.classes);
-                        if (result.data.officials) setOfficials(result.data.officials);
-						
-						if (result.data.suratKeluar) setSuratKeluar(result.data.suratKeluar);
-                        if (result.data.suratMasuk) setSuratMasuk(result.data.suratMasuk);
-						if (result.data.skTemplates) setSkTemplates(result.data.skTemplates);
+                        terapkan(result.data);
+                        const waktu = Date.now();
+                        simpanCache(currentUser.username, result.data, waktu);
+                        setDiperbarui(waktu);
 
                     } else {
                         Swal.fire({
@@ -838,6 +871,7 @@
                     }
                 } catch (error) {
                     console.error("Error fetching:", error);
+                    Swal.fire({ toast: true, position: 'top-end', icon: 'warning', title: 'Gagal memperbarui data', showConfirmButton: false, timer: 3000 });
                 } finally {
                     setLoadingState({ isLoading: false, message: '' });
                 }
@@ -848,6 +882,7 @@
             const [searchTerm, setSearchTerm] = useState('');
 			// --- STATE FILTER LANJUTAN ---
             const [filterType, setFilterType] = useState('Semua');
+            const [showFilter, setShowFilter] = useState(false);
             const [filterCreator, setFilterCreator] = useState('Semua');
             const [filterStartDate, setFilterStartDate] = useState('');
             const [filterEndDate, setFilterEndDate] = useState('');
@@ -964,6 +999,8 @@
 			const [filteredTinggalKelasStudents, setFilteredTinggalKelasStudents] = useState([]);
 
             useEffect(() => { setCurrentPage(1); }, [activeTab, searchTerm, itemsPerPage, filterType, filterCreator, filterStartDate, filterEndDate]);
+            // Pindah menu: kosongkan pencarian & filter agar daftar tidak tampak hilang
+            useEffect(() => { setSearchTerm(''); setFilterType('Semua'); setFilterCreator('Semua'); setFilterStartDate(''); setFilterEndDate(''); }, [activeTab]);
 
             // ACTIONS
             const handleDelete = (id) => {
@@ -980,17 +1017,15 @@
                     if (result.isConfirmed) {
                         setLoadingState({ isLoading: true, message: 'Menghapus data...' });
                         try {
-                            await fetch(AKSARA_API_URL, {
-                                method: 'POST',
-                                body: JSON.stringify({ action: 'deleteLetter', payload: { id } })
-                            });
+                            await kirimServer({ action: 'deleteLetter', payload: { id } });
+                            hapusCache(); fetchData();
                             setLetters(letters.filter(l => l.id !== id));
                             if (selectedLetter && selectedLetter.id === id) { setViewState('list'); setSelectedLetter(null); }
                             
                             // Notifikasi sukses
                             Swal.fire('Terhapus!', 'Data surat berhasil dihapus.', 'success');
                         } catch (error) { 
-                            Swal.fire('Gagal!', 'Gagal menghapus data. Periksa koneksi internet.', 'error');
+                            Swal.fire('Gagal!', pesanGagal(error, 'Gagal menghapus data. Periksa koneksi internet.'), 'error');
                         } finally { 
                             setLoadingState({ isLoading: false, message: '' }); 
                         }
@@ -1021,7 +1056,7 @@
 					Swal.fire({
 						icon: 'error',
 						title: 'Akses Ditolak! 🛑',
-						html: `Maaf, ini adalah arsip dokumen yang dibuat oleh <b class="text-red-600">${pembuatRaw}</b>.<br><br>Anda login sebagai <b class="text-slate-600">${namaSayaRaw}</b>. Anda hanya bisa mengelola dokumen yang Anda buat sendiri.`,
+						html: `Maaf, ini adalah arsip dokumen yang dibuat oleh <b class="text-red-600">${namaGuru(pembuatRaw)}</b>.<br><br>Anda login sebagai <b class="text-slate-600">${namaGuru(namaSayaRaw)}</b>. Anda hanya bisa mengelola dokumen yang Anda buat sendiri.`,
 						confirmButtonColor: '#ef4444',
 						confirmButtonText: 'Mengerti',
 						customClass: { popup: 'rounded-[2rem]', confirmButton: 'rounded-xl px-6' }
@@ -1043,11 +1078,9 @@
                 };
 
                 try {
-                    await fetch(AKSARA_API_URL, {
-                        method: 'POST',
-                        body: JSON.stringify({ action: 'saveLetter', payload: newData })
-                    });
+                    await kirimServer({ action: 'saveLetter', payload: newData });
                     
+                    hapusCache(); fetchData();
                     if (viewState === 'create') { setLetters([ newData, ...letters ]); } 
                     else if (viewState === 'edit') { setLetters(letters.map(l => l.id === newData.id ? newData : l)); }
                     
@@ -1061,7 +1094,7 @@
                         showConfirmButton: false
                     });
                 } catch (error) { 
-                    Swal.fire('Gagal!', 'Terjadi kesalahan saat menyimpan data.', 'error');
+                    Swal.fire('Gagal!', pesanGagal(error, 'Terjadi kesalahan saat menyimpan data.'), 'error');
                 } finally {
                     // BARIS INI YANG SEBELUMNYA HILANG
                     setLoadingState({ isLoading: false, message: '' }); 
@@ -1071,10 +1104,8 @@
             const handleSaveSchoolData = async (data) => {
                 setLoadingState({ isLoading: true, message: 'Menyimpan Pengaturan...' });
                 try {
-                    await fetch(AKSARA_API_URL, {
-                        method: 'POST',
-                        body: JSON.stringify({ action: 'saveSchoolData', payload: data })
-                    });
+                    await kirimServer({ action: 'saveSchoolData', payload: data });
+                    hapusCache();
                     setSchoolData(data);
                     setViewState('list');
                     Swal.fire({
@@ -1084,7 +1115,7 @@
                         timer: 1500
                     });
                 } catch (error) { 
-                    Swal.fire('Gagal!', 'Gagal menyimpan pengaturan sekolah.', 'error');
+                    Swal.fire('Gagal!', pesanGagal(error, 'Gagal menyimpan pengaturan sekolah.'), 'error');
                 } finally {
                     // PASTIKAN BARIS INI JUGA ADA DI SINI
                     setLoadingState({ isLoading: false, message: '' }); 
@@ -1167,7 +1198,7 @@
                     escapeCSV(l.namaSiswa), 
                     escapeCSV(l.kelas), 
                     escapeCSV(l.alasan || l.permasalahan || l.perihal || l.keperluan || l.gambaranMasalah || l.alasanBerhenti || '-'), 
-                    escapeCSV(l.createdBy || '-')
+                    escapeCSV(namaGuru(l.createdBy) || '-')
                 ]);
                 
                 const csvContent = header.join(",") + "\n" + rows.map(e => e.join(",")).join("\n");
@@ -1307,10 +1338,10 @@
                             if (result.status === 'success') {
                                 const updatedData = { ...dataRow, 'Link PDF': result.fileUrl };
                                 // Simpan link hasil upload ke database Supabase (bukan Apps Script lagi)
-                                await fetch(AKSARA_API_URL, { method: 'POST', body: JSON.stringify({ action: 'saveTrackingData', payload: { type: 'keluar', dataObj: updatedData } }) });
+                                await kirimServer({ action: 'saveTrackingData', payload: { type: 'keluar', dataObj: updatedData } });
                                 fetchData(); Swal.fire('Berhasil', 'Arsip Digital Tersimpan!', 'success');
                             } else { Swal.fire('Gagal', result.message, 'error'); }
-                        } catch (error) { Swal.fire('Error', 'Koneksi gagal', 'error'); } 
+                        } catch (error) { Swal.fire('Error', pesanGagal(error, 'Koneksi gagal'), 'error'); } 
                         finally { setLoadingState({ isLoading: false, message: '' }); }
                     };
                     reader.readAsDataURL(file);
@@ -1385,7 +1416,7 @@
 					}
                     
                     // 1. Filter Menu Samping (Active Tab)
-                    if (activeTab !== 'dashboard' && l.type !== activeTab) return false;
+                    if (activeTab !== 'dashboard' && activeTab !== 'ARSIP' && l.type !== activeTab) return false;
 
                     // 2. Filter Pencarian Teks
                     const search = searchTerm.toLowerCase();
@@ -1413,6 +1444,8 @@
             const indexOfFirstItem = indexOfLastItem - itemsPerPage;
             const currentLetters = itemsPerPage === 'semua' ? filteredLetters : filteredLetters.slice(indexOfFirstItem, indexOfLastItem);
             const totalPages = itemsPerPage === 'semua' ? 1 : Math.ceil(filteredLetters.length / itemsPerPage);
+            // Jika data terakhir di suatu halaman dihapus, mundur ke halaman yang masih ada
+            if (totalPages > 0 && currentPage > totalPages) setCurrentPage(totalPages);
             const headerDate = new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
 
             // Dashboard Stats Logic
@@ -1943,14 +1976,14 @@
                     {loadingState.isLoading && <LoadingOverlay message={loadingState.message} />}
                     
                     <aside className={`bg-slate-50 border-r border-slate-200 flex-col no-print sticky top-0 h-screen transition-all duration-300 hidden md:flex ${isSidebarOpen ? 'w-[280px]' : 'w-0 overflow-hidden'}`}>
-                        <SidebarContent schoolData={schoolData} activeTab={activeTab} setActiveTab={setActiveTab} setViewState={setViewState} currentUser={currentUser} onLogout={() => setCurrentUser(null)} />
+                        <SidebarContent schoolData={schoolData} activeTab={activeTab} setActiveTab={setActiveTab} setViewState={setViewState} currentUser={currentUser} onLogout={() => { hapusCache(); setCurrentUser(null); }} />
                     </aside>
 
                     {isMobileMenuOpen && (
                         <div className="fixed inset-0 bg-black/50 z-40 md:hidden no-print" onClick={() => setIsMobileMenuOpen(false)}>
                             <div className="bg-slate-900 text-white w-64 h-full p-4" onClick={e => e.stopPropagation()}>
                                 <div className="flex justify-between items-center mb-6"><h1 className="font-bold text-lg">Menu</h1><button onClick={() => setIsMobileMenuOpen(false)}><X size={24}/></button></div>
-                                <SidebarContent schoolData={schoolData} activeTab={activeTab} setActiveTab={(tab) => { setActiveTab(tab); setIsMobileMenuOpen(false); }} setViewState={(view) => { setViewState(view); setIsMobileMenuOpen(false); }} currentUser={currentUser} onLogout={() => setCurrentUser(null)} />
+                                <SidebarContent schoolData={schoolData} activeTab={activeTab} setActiveTab={(tab) => { setActiveTab(tab); setIsMobileMenuOpen(false); }} setViewState={(view) => { setViewState(view); setIsMobileMenuOpen(false); }} currentUser={currentUser} onLogout={() => { hapusCache(); setCurrentUser(null); }} />
                             </div>
                         </div>
                     )}
@@ -1961,6 +1994,7 @@
                             // Kamus Pintar untuk mencocokkan kode dengan Nama dan Ikon
                             const headerMap = {
                                 'dashboard': { cat: 'Aplikasi', title: 'Dashboard Utama', icon: <LayoutDashboard size={20} className="text-blue-600"/> },
+                                'ARSIP': { cat: 'Pengarsipan & Lacak', title: 'Arsip Dokumen', icon: <Archive size={20} className="text-amber-600"/> },
                                 'PERNYATAAN': { cat: 'Pembinaan & Disiplin', title: 'Surat Pernyataan', icon: <FileSignature size={20} className="text-orange-600"/> },
                                 'PERNYATAAN_KELOMPOK': { cat: 'Pembinaan & Disiplin', title: 'Surat Pernyataan Siswa (Kelompok)', icon: <Users size={20} className="text-amber-600"/> },
 								'REFLEKSI': { cat: 'Pembinaan & Disiplin', title: 'Surat Refleksi Diri', icon: <FileSignature size={20} className="text-yellow-600"/> },
@@ -2078,7 +2112,10 @@
                                                     <p className="text-blue-100 mb-6 text-sm md:text-base max-w-xl font-medium leading-relaxed">Kelola administrasi persuratan Sekolah dan rekam jejak surat Bimbingan & Konseling <strong className="text-white">{schoolData.namaSekolah}</strong> dengan lebih cepat, rapi, dan terpantau.</p>
                                                     <div className="flex flex-wrap gap-3 justify-center md:justify-start">
                                                         <button onClick={() => {setSelectedLetter(null); setViewState('create');}} className="bg-white text-blue-700 hover:bg-blue-50 px-5 py-2.5 rounded-xl text-sm font-bold shadow-lg shadow-black/10 transition-all flex items-center gap-2 transform hover:-translate-y-0.5"><Plus size={18} strokeWidth={3}/> Buat Surat Baru</button>
+                                                        <button onClick={() => setActiveTab('ARSIP')} className="bg-amber-400 hover:bg-amber-300 text-slate-900 px-5 py-2.5 rounded-xl text-sm font-bold shadow-lg shadow-black/10 transition-all flex items-center gap-2 transform hover:-translate-y-0.5"><Archive size={18}/> Arsip Dokumen</button>
                                                         <button onClick={handleExportExcel} className="bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/20 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-lg transition-all flex items-center gap-2"><Download size={18}/> Export Laporan</button>
+                                                <button type="button" onClick={fetchData} className="bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/20 text-white px-5 py-2.5 rounded-xl text-sm font-semibold shadow-lg transition-all flex items-center gap-2"><RotateCcw size={18} /> Refresh</button>
+                                                <span className="w-full text-xs text-blue-100">Terakhir diperbarui: {formatWaktu(diperbarui)}</span>
                                                     </div>
                                                 </div>
                                                 <div className="relative z-10 bg-white/10 backdrop-blur-md border border-white/20 p-6 rounded-2xl text-center min-w-[160px] shadow-inner transform hover:scale-105 transition-transform duration-300">
@@ -2197,7 +2234,7 @@
                                                                             <span className="flex items-center gap-1.5 bg-slate-100 px-2 py-1 rounded-md border border-slate-200"><Monitor size={12} className="text-slate-400"/> {agenda.displayTime || agenda.waktuAcara || '08.00 - Selesai'}</span>
                                                                             
                                                                             <span className="flex items-center gap-1.5 bg-indigo-50 text-indigo-700 px-2 py-1 rounded-md border border-indigo-200 shadow-sm ml-auto sm:ml-0">
-                                                                                <User size={12} strokeWidth={2.5}/> Pembuat: {agenda.namaPetugas || agenda.createdBy || '-'}
+                                                                                <User size={12} strokeWidth={2.5}/> Pembuat: {namaGuru(agenda.namaPetugas || agenda.createdBy) || '-'}
                                                                             </span>
                                                                         </div>
                                                                     </div>
@@ -2400,48 +2437,38 @@
 											</div>
                                     )}
 
-                                    {/* PANEL FILTER GLASSMORPHISM */}
-                                    <div className="bg-white/80 backdrop-blur-xl border border-slate-200/60 shadow-lg shadow-slate-200/40 rounded-2xl p-4 mb-6 sticky top-2 z-20 animate-fade-in-up">
-                                        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
-                                            <div className="relative w-full md:w-80 group">
-                                                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                                    <Search className="h-5 w-5 text-gray-400 group-hover:text-blue-500 transition-colors" />
-                                                </div>
-                                                <input type="text" placeholder="Cari nama siswa atau nomor surat..." className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-4 focus:ring-blue-500/20 focus:border-blue-500 focus:bg-white transition-all text-sm font-medium" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
-                                            </div>
-                                            <div className="flex gap-2 w-full md:w-auto">
-                                                <button onClick={fetchData} className="bg-white border border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-600 p-2.5 rounded-xl flex items-center justify-center gap-2 shadow-sm transition-all transform hover:-translate-y-0.5" title="Refresh Data"><RotateCcw size={18} /></button>
-                                                <button onClick={() => {setSelectedLetter(null); setViewState('create');}} className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl flex items-center justify-center gap-2 shadow-md shadow-blue-500/30 transition-all transform hover:-translate-y-0.5 flex-1 md:flex-none font-bold text-sm"><Plus size={18} strokeWidth={3} /> Buat Surat Baru</button>
-                                            </div>
-                                        </div>
+                                    {activeTab !== 'dashboard' && (<>
+                                    {activeTab === 'ARSIP' && (
+                                        <button onClick={() => setActiveTab('dashboard')} className="flex items-center gap-1.5 bg-white border border-slate-200 text-slate-600 hover:text-blue-600 px-4 py-2 rounded-xl text-xs font-bold shadow-sm"><ChevronLeft size={14} strokeWidth={3}/> Kembali ke Dashboard</button>
+                                    )}
 
-                                        <div className="flex flex-wrap gap-3 items-end border-t border-slate-100 pt-3">
-                                            <div className="flex items-center gap-2 mr-2 text-slate-400"><Filter size={16}/> <span className="text-xs font-bold uppercase tracking-wider">Filter:</span></div>
-                                            <div className="flex-1 min-w-[140px]">
-                                                <select value={filterType} onChange={(e) => setFilterType(e.target.value)} className="w-full p-2 text-xs font-semibold text-slate-600 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer hover:bg-white transition-colors">
-                                                    {letterTypesList.map(t => <option key={t} value={t}>{t === 'Semua' ? 'Semua Layanan / Surat' : t.replace('_', ' ')}</option>)}
-                                                </select>
-                                            </div>
-                                            <div className="flex-1 min-w-[130px]">
-                                                <select value={filterCreator} onChange={(e) => setFilterCreator(e.target.value)} className="w-full p-2 text-xs font-semibold text-slate-600 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer hover:bg-white transition-colors">
-                                                    {uniqueCreators.map(c => <option key={c} value={c}>{c === 'Semua' ? 'Semua Guru BK' : c}</option>)}
-                                                </select>
-                                            </div>
-                                            <div className="flex flex-wrap gap-2 flex-[2] min-w-[200px]">
-                                                <input type="date" value={filterStartDate} onChange={(e) => setFilterStartDate(e.target.value)} className="flex-1 p-2 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" title="Dari Tanggal" />
-                                                <span className="text-slate-400 self-center">-</span>
-                                                <input type="date" value={filterEndDate} onChange={(e) => setFilterEndDate(e.target.value)} className="flex-1 p-2 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none" title="Sampai Tanggal" />
-                                            </div>
-                                            <div>
-                                                <button onClick={() => { setFilterType('Semua'); setFilterCreator('Semua'); setFilterStartDate(''); setFilterEndDate(''); setSearchTerm(''); }} className="px-4 py-2 bg-slate-100 hover:bg-rose-100 hover:text-rose-600 text-slate-600 rounded-lg text-xs font-bold transition-colors shadow-sm" title="Reset Semua Filter">
-                                                    Reset
-                                                </button>
-                                            </div>
+                                    {/* PANEL JUDUL & FILTER */}
+                                    <div className="arsip-filter">
+                                        <div className="arsip-judul">
+                                            <h3>Daftar Dokumen <span>{filteredLetters.length} dokumen</span></h3>
+                                            <button onClick={() => {setSelectedLetter(null); setViewState('create');}} className="arsip-buat"><Plus size={18} strokeWidth={3} /> Buat Surat Baru</button>
+                                        </div>
+                                        <div className="arsip-cari">
+                                            <input type="text" placeholder="Cari nama siswa atau nomor surat..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+                                            <button type="button" className="arsip-toggle" onClick={() => setShowFilter(v => !v)} aria-expanded={showFilter}><Filter size={16}/> Filter{[filterType !== 'Semua', filterCreator !== 'Semua', filterStartDate, filterEndDate].filter(Boolean).length > 0 ? ` (${[filterType !== 'Semua', filterCreator !== 'Semua', filterStartDate, filterEndDate].filter(Boolean).length})` : ''}</button>
+                                            <button type="button" onClick={fetchData} title="Refresh Data"><RotateCcw size={16} /> Refresh</button>
+                                            <span className="arsip-waktu">Terakhir diperbarui: {formatWaktu(diperbarui)}</span>
+                                        </div>
+                                        <div className={`arsip-opsi ${showFilter ? 'buka' : ''}`}>
+                                            <select value={filterType} onChange={(e) => setFilterType(e.target.value)} aria-label="Jenis surat">
+                                                {letterTypesList.map(t => <option key={t} value={t}>{t === 'Semua' ? 'Semua Layanan / Surat' : t.replace('_', ' ')}</option>)}
+                                            </select>
+                                            <select value={filterCreator} onChange={(e) => setFilterCreator(e.target.value)} aria-label="Guru BK">
+                                                {uniqueCreators.map(c => <option key={c} value={c}>{c === 'Semua' ? 'Semua Guru BK' : namaGuru(c)}</option>)}
+                                            </select>
+                                            <label>Dari <input type="date" value={filterStartDate} onChange={(e) => setFilterStartDate(e.target.value)} /></label>
+                                            <label>Sampai <input type="date" value={filterEndDate} onChange={(e) => setFilterEndDate(e.target.value)} /></label>
+                                            <button type="button" onClick={() => { setFilterType('Semua'); setFilterCreator('Semua'); setFilterStartDate(''); setFilterEndDate(''); setSearchTerm(''); }}>Reset</button>
                                         </div>
                                     </div>
 
                                     {/* SCROLLABLE TABLE CONTAINER (ULTRA-MODERN EXCLUSIVE + ZEBRA & COLORED HEADER) */}
-                                    <div className="relative bg-gradient-to-br from-white/80 to-white/40 backdrop-blur-3xl rounded-[2.5rem] shadow-[0_8px_40px_-12px_rgba(0,0,0,0.08)] border border-white flex flex-col min-h-[70vh] md:min-h-[80vh] max-h-[calc(100vh-90px)] md:max-h-[calc(100vh-100px)] overflow-hidden animate-fade-in-up p-2 md:p-4">
+                                    <div className="arsip-wadah relative bg-gradient-to-br from-white/80 to-white/40 backdrop-blur-3xl rounded-[2.5rem] shadow-[0_8px_40px_-12px_rgba(0,0,0,0.08)] border border-white flex flex-col min-h-[70vh] md:min-h-[80vh] max-h-[calc(100vh-90px)] md:max-h-[calc(100vh-100px)] overflow-hidden animate-fade-in-up p-2 md:p-4">
                                         
                                         {/* Ambient Glow di belakang tabel */}
                                         <div className="absolute top-0 left-0 w-64 h-64 bg-blue-400/10 rounded-full blur-[80px] pointer-events-none"></div>
@@ -2470,13 +2497,13 @@
 
                                         {/* Area Tabel Utama */}
                                         <div className="overflow-auto flex-1 custom-scrollbar relative z-10 px-2">
-                                            <table className="w-full text-left min-w-[900px] border-separate border-spacing-y-2">
+                                            <table className="arsip-tabel w-full text-left min-w-[900px] border-separate border-spacing-y-2">
                                                 <thead className="sticky top-0 z-20">
                                                     {/* HEADER BERWARNA MEWAH */}
                                                     <tr className="bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 shadow-md">
+                                                        <th className="px-6 py-4 text-[10px] font-extrabold text-blue-50 uppercase tracking-[0.2em]">Nomor & Pembuat</th>
+                                                        <th className="px-6 py-4 text-[10px] font-extrabold text-blue-50 uppercase tracking-[0.2em]">Siswa / Tujuan</th>
                                                         <th className="px-6 py-4 text-[10px] font-extrabold text-white uppercase tracking-[0.2em] w-48 rounded-l-2xl">Kategori Dokumen</th>
-                                                        <th className="px-6 py-4 text-[10px] font-extrabold text-blue-50 uppercase tracking-[0.2em]">Identitas & Pembuat</th>
-                                                        <th className="px-6 py-4 text-[10px] font-extrabold text-blue-50 uppercase tracking-[0.2em]">Tujuan Surat</th>
                                                         <th className="px-6 py-4 text-[10px] font-extrabold text-blue-50 uppercase tracking-[0.2em] w-40">Tanggal Surat</th>
                                                         <th className="px-6 py-4 text-[10px] font-extrabold text-white uppercase tracking-[0.2em] text-center w-[220px] rounded-r-2xl">Aksi Cepat</th>
                                                     </tr>
@@ -2486,20 +2513,12 @@
                                                         currentLetters.map((letter) => (
                                                             /* ZEBRA STRIPING: Ganjil Putih, Genap Biru Muda Lembut */
                                                             <tr key={letter.id} className="group odd:bg-white even:bg-sky-50/40 hover:!bg-blue-50/80 shadow-[0_4px_15px_rgba(0,0,0,0.02)] hover:shadow-[0_8px_25px_rgba(59,130,246,0.15)] transition-all duration-300 transform hover:-translate-y-0.5">
-                                                                <td className="px-6 py-3 align-middle rounded-l-2xl border border-transparent group-hover:border-blue-100">
-                                                                    <div className="flex items-center gap-2">
-                                                                        <div className="w-1.5 h-1.5 rounded-full bg-blue-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300 shadow-[0_0_8px_rgba(59,130,246,0.8)]"></div>
-                                                                        <span className={`px-2 py-1 rounded-lg text-[9px] font-black whitespace-nowrap uppercase tracking-widest ${getBadgeStyle(letter.type)} bg-opacity-20`}>
-                                                                            {letter.type.replace('_', ' ')}
-                                                                        </span>
-                                                                    </div>
-                                                                </td>
                                                                 <td className="px-6 py-3 align-middle border-t border-b border-transparent group-hover:border-blue-100">
-                                                                    <div className="text-[11px] text-slate-800 font-bold group-hover:text-blue-700 transition-colors flex items-center gap-2">
+                                                                    <div className="arsip-nomor text-slate-900 font-bold flex items-center gap-2">
                                                                         {letter.nomorSurat || 'Tanpa Nomor Surat'}
                                                                     </div>
-                                                                    <div className="text-[9px] text-slate-400 flex items-center gap-1 mt-1 font-bold uppercase tracking-widest">
-                                                                        Oleh: <span className="text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded flex items-center gap-1 border border-indigo-200 shadow-sm"><User size={9} strokeWidth={3}/> {letter.createdBy || 'SYSTEM'}</span>
+                                                                    <div className="arsip-pembuat text-slate-500 flex items-center gap-1 mt-1">
+                                                                        Dibuat oleh <span className="text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded flex items-center gap-1 border border-indigo-200 shadow-sm"><User size={9} strokeWidth={3}/> {namaGuru(letter.createdBy) || 'SYSTEM'}</span>
                                                                     </div>
                                                                 </td>
                                                                 <td className="px-6 py-3 align-middle border-t border-b border-transparent group-hover:border-blue-100">
@@ -2532,10 +2551,18 @@
                                                                         </div>
                                                                     </div>
                                                                 </td>
+                                                                <td className="px-6 py-3 align-middle rounded-l-2xl border border-transparent group-hover:border-blue-100">
+                                                                    <div className="flex items-center gap-2">
+                                                                        <div className="w-1.5 h-1.5 rounded-full bg-blue-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300 shadow-[0_0_8px_rgba(59,130,246,0.8)]"></div>
+                                                                        <span className={`px-2 py-1 rounded-lg text-[9px] font-black whitespace-nowrap uppercase tracking-widest ${getBadgeStyle(letter.type)} bg-opacity-20`}>
+                                                                            {letter.type.replace('_', ' ')}
+                                                                        </span>
+                                                                    </div>
+                                                                </td>
                                                                 <td className="px-6 py-3 align-middle border-t border-b border-transparent group-hover:border-blue-100">
                                                                     <div className="flex items-center gap-2 text-slate-600 text-[10px] font-bold group-hover:text-slate-800 transition-colors">
                                                                         <div className="p-1 bg-white shadow-sm border border-slate-100 rounded-md group-hover:bg-blue-50 group-hover:text-blue-600 transition-colors"><Calendar size={12}/></div>
-                                                                        {formatDate(letter.tanggal)}
+                                                                        {letter.tanggal ? new Date(letter.tanggal).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}
                                                                     </div>
                                                                 </td>
                                                                 <td className="px-6 py-3 align-middle rounded-r-2xl border border-transparent group-hover:border-blue-100">
@@ -2582,8 +2609,8 @@
 
                                         {/* Pagination Footer - Glass Pill */}
                                         {itemsPerPage !== 'semua' && totalPages > 1 && (
-                                            <div className="px-4 py-3 flex items-center justify-center md:justify-between relative z-10 shrink-0 mt-2">
-                                                <div className="hidden md:block text-[10px] font-black text-slate-400 uppercase tracking-widest bg-white/60 px-4 py-2 rounded-full shadow-sm border border-slate-100">
+                                            <div className="px-4 py-3 flex flex-col sm:flex-row gap-2 items-center justify-center sm:justify-between relative z-10 shrink-0 mt-2">
+                                                <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest bg-white/60 px-4 py-2 rounded-full shadow-sm border border-slate-100">
                                                     Hal <span className="text-blue-600 mx-1">{currentPage}</span> / {totalPages}
                                                 </div>
                                                 <div className="flex gap-2 bg-white/60 backdrop-blur-md p-1.5 rounded-full border border-slate-200/60 shadow-sm">
@@ -2597,6 +2624,7 @@
                                             </div>
                                         )}
                                     </div>
+                                    </>)}
                                 </div>
                             )}
 							
@@ -2783,7 +2811,7 @@
                                                         </div>
                                                         <div className="mt-4 pt-4 border-t border-slate-100 text-[11px] text-slate-500 font-semibold flex items-center gap-1.5">
                                                             <div className="w-5 h-5 rounded-full bg-slate-200 flex items-center justify-center text-slate-600"><User size={10}/></div>
-                                                            Guru BK / Pembuat: <span className="text-purple-600">{letter.createdBy || '-'}</span>
+                                                            Guru BK / Pembuat: <span className="text-purple-600">{namaGuru(letter.createdBy) || '-'}</span>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -3181,7 +3209,8 @@
 
 										</div>
 										<div className="flex justify-end mt-8">
-											<button onClick={() => window.print()} className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-xl flex items-center gap-2 font-black shadow-lg shadow-blue-600/30 transition-all transform hover:-translate-y-1"><Printer size={20}/> CETAK LEMBAR OBSERVASI</button>
+											<TombolQr />
+<button onClick={() => window.print()} className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-xl flex items-center gap-2 font-black shadow-lg shadow-blue-600/30 transition-all transform hover:-translate-y-1"><Printer size={20}/> CETAK LEMBAR OBSERVASI</button>
 										</div>
 									</div>
 								</div>
@@ -3287,7 +3316,8 @@
 
 										</div>
 										<div className="flex justify-end mt-8">
-											<button onClick={() => window.print()} className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-xl flex items-center gap-2 font-black shadow-lg shadow-blue-600/30 transition-all transform hover:-translate-y-1"><Printer size={20}/> CETAK LEMBAR WAWANCARA</button>
+											<TombolQr />
+<button onClick={() => window.print()} className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-xl flex items-center gap-2 font-black shadow-lg shadow-blue-600/30 transition-all transform hover:-translate-y-1"><Printer size={20}/> CETAK LEMBAR WAWANCARA</button>
 										</div>
 									</div>
 								</div>
@@ -3367,7 +3397,8 @@
 
 										</div>
 										<div className="flex justify-end mt-8">
-											<button onClick={() => window.print()} className="bg-amber-600 hover:bg-amber-700 text-white px-8 py-3 rounded-xl flex items-center gap-2 font-black shadow-lg shadow-amber-600/30 transition-all transform hover:-translate-y-1"><Printer size={20}/> CETAK CATATAN ANEKDOT</button>
+											<TombolQr />
+<button onClick={() => window.print()} className="bg-amber-600 hover:bg-amber-700 text-white px-8 py-3 rounded-xl flex items-center gap-2 font-black shadow-lg shadow-amber-600/30 transition-all transform hover:-translate-y-1"><Printer size={20}/> CETAK CATATAN ANEKDOT</button>
 										</div>
 									</div>
 								</div>
@@ -3508,7 +3539,8 @@
 										</div>
 
 										<div className="flex justify-end mt-8">
-											<button onClick={() => window.print()} className="bg-slate-800 hover:bg-slate-900 text-white px-8 py-3.5 rounded-xl flex items-center gap-2 font-black shadow-lg shadow-slate-800/30 transition-all transform hover:-translate-y-1"><Printer size={20}/> CETAK {tinggalKelasData.siswaList.length} BERITA ACARA</button>
+											<TombolQr />
+<button onClick={() => window.print()} className="bg-slate-800 hover:bg-slate-900 text-white px-8 py-3.5 rounded-xl flex items-center gap-2 font-black shadow-lg shadow-slate-800/30 transition-all transform hover:-translate-y-1"><Printer size={20}/> CETAK {tinggalKelasData.siswaList.length} BERITA ACARA</button>
 										</div>
 									</div>
 								</div>
@@ -3611,7 +3643,8 @@
 
 										</div>
 										<div className="flex justify-end mt-8">
-											<button onClick={() => window.print()} className="bg-teal-600 hover:bg-teal-700 text-white px-8 py-3 rounded-xl flex items-center gap-2 font-black shadow-lg shadow-teal-600/30 transition-all transform hover:-translate-y-1"><Printer size={20}/> CETAK SURAT PENGANTAR</button>
+											<TombolQr />
+<button onClick={() => window.print()} className="bg-teal-600 hover:bg-teal-700 text-white px-8 py-3 rounded-xl flex items-center gap-2 font-black shadow-lg shadow-teal-600/30 transition-all transform hover:-translate-y-1"><Printer size={20}/> CETAK SURAT PENGANTAR</button>
 										</div>
 									</div>
 								</div>
@@ -3644,10 +3677,11 @@
                                         <button onClick={() => {setViewState('list'); setSelectedLetter(null);}} className="flex items-center gap-2 text-gray-600 hover:text-gray-900 bg-gray-50 hover:bg-gray-100 px-4 py-2 rounded-lg transition-colors"><ArrowLeft size={20} /> Kembali</button>
                                         <div className="flex gap-2">
                                             <div className="hidden md:flex items-center gap-2 text-xs text-gray-500 bg-gray-50 px-3 py-2 rounded-lg border border-gray-200">
-                                                <span>Dibuat: <strong>{selectedLetter.createdBy || '?'}</strong></span>
+                                                <span>Dibuat: <strong>{namaGuru(selectedLetter.createdBy) || '?'}</strong></span>
                                                 {selectedLetter.lastEditedBy && <span>| Edit: <strong>{selectedLetter.lastEditedBy}</strong></span>}
                                             </div>
-                                            <button onClick={() => window.print()} className="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg flex items-center gap-2 shadow-sm transition-colors"><Printer size={20} /> Cetak PDF</button>
+                                            <TombolQr />
+<button onClick={() => window.print()} className="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg flex items-center gap-2 shadow-sm transition-colors"><Printer size={20} /> Cetak PDF</button>
                                         </div>
                                     </div>
                                     <div className="flex-1 overflow-auto p-4 flex justify-center bg-gray-100">
@@ -3655,10 +3689,8 @@
                                     </div>
                                 </div>
                             )}
-                        </div>
-						
-						{/* Footer Identitas Pencipta - Internal App Content */}
-						<footer className="mt-auto py-10 border-t border-slate-200/50 flex flex-col items-center justify-center bg-slate-50/80 no-print">
+                        {/* Footer Identitas Pencipta - Internal App Content */}
+						<footer className="mt-10 py-8 rounded-2xl border-t border-slate-200/50 flex flex-col items-center justify-center bg-slate-50/80 no-print">
 							<div className="flex items-center gap-3 mb-2">
 								<div className="h-[1px] w-10 bg-slate-300"></div>
 								<p className="text-[10px] font-black text-slate-500 tracking-[3px] uppercase">
@@ -3673,6 +3705,9 @@
 								© {new Date().getFullYear()} Mappaguru Online. Hak cipta dilindungi undang-undang.
 							</p>
 						</footer>
+                        </div>
+						
+						
 						
 						{/* TOMBOL LIFT SCROLL (NAIK/TURUN) */}
                         <div className="fixed bottom-6 right-6 md:bottom-8 md:right-8 flex flex-col gap-3 z-[60] no-print">
@@ -4416,6 +4451,7 @@
 									</div>
 								</div>
 							</div>
+							<div className="flex justify-start mt-4" style={{ pageBreakInside: 'avoid' }}><QrDokumen src={buatQr(schoolData, { ...observasiData, type: 'OBSERVASI', createdBy: currentUser.username })} className="w-[2cm] h-[2cm]" /></div>
 						</div>
 					)}
 					
@@ -4554,6 +4590,7 @@
 									<p className="text-[10.5pt]">{wawancaraData.nipPenandaTangan ? `${wawancaraData.statusIdPenandaTangan || 'NIP'}. ${wawancaraData.nipPenandaTangan}` : 'NIP. .........................................'}</p>
 								</div>
 							</div>
+							<div className="flex justify-start mt-4" style={{ pageBreakInside: 'avoid' }}><QrDokumen src={buatQr(schoolData, { ...wawancaraData, type: 'WAWANCARA', createdBy: currentUser.username })} className="w-[2cm] h-[2cm]" /></div>
 						</div>
 					)}
 					
@@ -4669,6 +4706,7 @@
 									</div>
 								</div>
 							</div>
+							<div className="flex justify-start mt-4" style={{ pageBreakInside: 'avoid' }}><QrDokumen src={buatQr(schoolData, { ...anekdotData, type: 'CATATAN ANEKDOT', createdBy: currentUser.username })} className="w-[2cm] h-[2cm]" /></div>
 						</div>
 					)}
 					
@@ -4774,6 +4812,7 @@
 									<p className="text-[10.5pt]">{pengantarData.nipPetugas ? `${pengantarData.statusIdPetugas || 'NIP'}. ${pengantarData.nipPetugas}` : 'NIP. .........................................'}</p>
 								</div>
 							</div>
+							<div className="flex justify-start mt-4" style={{ pageBreakInside: 'avoid' }}><QrDokumen src={buatQr(schoolData, { ...pengantarData, type: 'SURAT PENGANTAR', createdBy: currentUser.username })} className="w-[2cm] h-[2cm]" /></div>
 						</div>
 					)}
 					
@@ -5004,6 +5043,7 @@
 									</div>
 								</React.Fragment>
 							))}
+							<div className="flex justify-start mt-4" style={{ pageBreakInside: 'avoid' }}><QrDokumen src={buatQr(schoolData, { ...tinggalKelasData, type: 'LAPORAN TINGGAL KELAS', createdBy: currentUser.username })} className="w-[2cm] h-[2cm]" /></div>
 						</div>
 					)}
 					
@@ -5141,7 +5181,8 @@
                         </SidebarGroup>
 						
 						{/* KATEGORI ARSIP & LACAK (BARU) */}
-						<SidebarGroup icon={<Archive size={16}/>} title="Pengarsipan & Lacak" defaultOpen={['SURAT_MASUK', 'SURAT_KELUAR'].includes(activeTab)}>
+						<SidebarGroup icon={<Archive size={16}/>} title="Pengarsipan & Lacak" defaultOpen={['ARSIP', 'SURAT_MASUK', 'SURAT_KELUAR'].includes(activeTab)}>
+							<SidebarItem icon={<Archive size={18} className="text-amber-500"/>} label="Arsip Dokumen" active={activeTab === 'ARSIP'} onClick={() => {setActiveTab('ARSIP'); setViewState('list');}} />
 							<SidebarItem icon={<Inbox size={18} className="text-emerald-500"/>} label="Buku Surat Masuk" active={activeTab === 'SURAT_MASUK'} onClick={() => {setActiveTab('SURAT_MASUK'); setViewState('surat_masuk');}} />
 							<SidebarItem icon={<Send size={18} className="text-blue-500"/>} label="Arsip Surat Keluar" active={activeTab === 'SURAT_KELUAR'} onClick={() => {setActiveTab('SURAT_KELUAR'); setViewState('surat_keluar');}} />
 							<SidebarItem icon={<FileSignature size={18} className="text-purple-500"/>} label="Generator SK Panitia" active={activeTab === 'SK_PANITIA'} onClick={() => {setActiveTab('SK_PANITIA'); setViewState('list');}} />
@@ -5684,6 +5725,7 @@
                     if (kelasInfo) {
                         updates[`namaWaliKelas${suffix}`] = kelasInfo['Nama Wali Kelas'];
                         updates[`nipWaliKelas${suffix}`] = kelasInfo['NIP Wali Kelas'];
+                        updates[`statusIdWaliKelas${suffix}`] = kelasInfo['Status Wali Kelas'] || 'NIP';
                     }
                 }
 
@@ -6769,6 +6811,14 @@
 							)}
 
                             {/* PERNYATAAN */}
+                            {(formData.type === 'PERNYATAAN' || formData.type === 'KONTRAK') && (
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                    {[['namaWaliKelas', 'Nama Wali Kelas'], ['statusIdWaliKelas', 'NIP / NIPPPK'], ['nipWaliKelas', 'Nomor Induk Wali Kelas']].map(([k, label]) => (
+                                        <div key={k}><label className="block text-xs font-medium text-gray-600 mb-1">{label}</label><input type="text" name={k} value={formData[k] || ''} onChange={handleChange} className="w-full p-2 border border-gray-300 rounded text-sm" /></div>
+                                    ))}
+                                </div>
+                            )}
+
                             {formData.type === 'PERNYATAAN' && (
                                 <div>
                                     <div className="mb-4"><AILabel label="Permasalahan / Duduk Perkara" stateKey="permasalahan" /><textarea name="permasalahan" value={formData.permasalahan} onChange={handleChange} rows="2" list="violationList" className="w-full p-2 border border-gray-300 rounded-md" placeholder="Contoh: Sehubungan dengan pelanggaran tata tertib sekolah..." /></div>
@@ -6852,6 +6902,28 @@
                             )}
 
                             {/* UNDANGAN */}
+                            {formData.type === 'UNDANGAN' && (
+                                <div>
+                                    <label className="block text-xs font-bold text-gray-600 mb-1">Panggilan ke- (opsional)</label>
+                                    <input type="text" name="panggilanKe" list="daftar-panggilan" value={formData.panggilanKe || ''} onChange={handleChange} placeholder="Ketik atau pilih, contoh: IV" className="w-full p-2 border border-gray-300 rounded text-sm" />
+                                    <datalist id="daftar-panggilan"><option value="I" /><option value="II" /><option value="III" /></datalist>
+                                </div>
+                            )}
+
+                            {formData.type === 'UNDANGAN' && (
+                                <div className="p-3 border border-gray-200 rounded-md space-y-2">
+                                    <label className="block text-xs font-bold text-gray-600">Mengetahui (opsional, tanda tangan di bawah tengah)</label>
+                                    <select value={formData.mengetahuiNama || ''} onChange={(e) => {
+                                        const o = officials.find(x => x['Nama Pejabat'] === e.target.value) || {};
+                                        setFormData(prev => ({ ...prev, mengetahuiNama: o['Nama Pejabat'] || '', mengetahuiNip: o['NIP'] || '', mengetahuiStatusId: o['Status'] || 'NIP', mengetahuiJabatan: o['Jabatan'] || '' }));
+                                    }} className="w-full p-2 border border-gray-300 rounded text-sm">
+                                        <option value="">Tidak pakai</option>
+                                        {officials.map((o, i) => <option key={i} value={o['Nama Pejabat']}>{o['Jabatan']} - {o['Nama Pejabat']}</option>)}
+                                    </select>
+                                    {formData.mengetahuiNama && <input type="text" name="mengetahuiJabatan" value={formData.mengetahuiJabatan || ''} onChange={handleChange} placeholder="Jabatan yang tercetak, contoh: Wakasek Kesiswaan" className="w-full p-2 border border-gray-300 rounded text-sm" />}
+                                </div>
+                            )}
+
                             {formData.type === 'UNDANGAN' && (
                                 <div className="space-y-4 border-t pt-4">
                                     <div className="grid grid-cols-2 gap-4">
@@ -7597,14 +7669,57 @@
         }
 
         // LETTER CONTENT RENDERER (NO CHANGES NEEDED, DATA MAPPED AUTOMATICALLY)
+        // Tombol ON/OFF QR: pilihan disimpan di perangkat ini
+        const KUNCI_QR = 'aksara_qr';
+        const aturQr = (on) => document.documentElement.classList.toggle('tanpa-qr', !on);
+        const bacaQr = () => { try { return localStorage.getItem(KUNCI_QR) !== 'off'; } catch (e) { return true; } };
+        document.head.insertAdjacentHTML('beforeend', '<style>.tanpa-qr .qr-dokumen{display:none !important}</style>');
+        aturQr(bacaQr());
+
+        function TombolQr() {
+            const [on, setOn] = useState(bacaQr);
+            const ubah = () => {
+                try { localStorage.setItem(KUNCI_QR, on ? 'off' : 'on'); } catch (e) {}
+                aturQr(!on);
+                setOn(!on);
+            };
+            return (
+                <button type="button" onClick={ubah} aria-pressed={on} className={'no-print px-4 py-2 rounded-lg font-bold text-sm border ' + (on ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : 'bg-slate-100 text-slate-500 border-slate-300')}>
+                    QR Code: {on ? 'ON' : 'OFF'}
+                </button>
+            );
+        }
+
+        function buatQr(schoolData, data) {
+            const siswa = [data.namaSiswa, data.namaSiswa2, ...[data.pihak1, data.pihak2, data.siswaList].flatMap(a => (a || []).map(x => x.namaSiswa))].filter((n, i, a) => n && n !== '-' && a.indexOf(n) === i);
+            const tgl = data.tanggal ? formatDateNoDay(data.tanggal) : '';
+            const isi = [
+                'DOKUMEN RESMI', schoolData.namaSekolah,
+                'Jenis: ' + String(data.type || '').replace(/_/g, ' '),
+                data.nomorSurat && 'Nomor: ' + data.nomorSurat,
+                tgl && 'Tanggal: ' + tgl,
+                siswa.length && 'Siswa: ' + siswa.slice(0, 8).join(', ') + (siswa.length > 8 ? ' dan ' + (siswa.length - 8) + ' lainnya' : ''),
+                data.penandaTangan && 'Penanda tangan: ' + data.penandaTangan + (data.jabatan ? ' (' + data.jabatan + ')' : ''),
+                data.createdBy && 'Dibuat oleh: ' + namaGuru(data.createdBy)
+            ].filter(Boolean).join('\n');
+            try {
+                qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+                const q = qrcode(0, 'M'); q.addData(isi); q.make();
+                return q.createDataURL(6, 12);
+            } catch (e) { console.error('QR gagal dibuat', e); return ''; }
+        }
+
+        function QrDokumen({ src, className }) {
+            return src ? <img src={src} alt="QR Dokumen" className={'qr-dokumen ' + className} /> : null;
+        }
+
         function LetterContent({ data, schoolData, isPreview }) {
             const containerClass = isPreview ? "bg-white shadow-2xl mx-auto w-[215mm] min-h-[330mm] p-[15mm_20mm] relative text-black leading-normal box-border" : "bg-white w-full h-full text-black leading-normal box-border"; 
             const arialStyle = { fontFamily: 'var(--font-cetak)', fontSize: '12pt' };
             const contentStyle = { fontSize: '11pt' }; 
             const renderLogo = (url) => url ? <img src={url} alt="Logo" className="max-h-full max-w-full object-contain" onError={(e) => {e.target.style.display='none'}} /> : null;
             
-            const qrData = `VALIDASI DOKUMEN ${schoolData.namaSekolah}%0AJENIS: ${data.type}%0ASISWA: ${data.namaSiswa}%0ANOMOR: ${data.nomorSurat || '-'}%0ATGL: ${formatDate(data.tanggal)}%0A${data.jabatan}: ${data.penandaTangan}%0ADIBUAT OLEH: ${data.createdBy}`;
-            const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?data=${qrData}&size=100x100`;
+            const qrUrl = buatQr(schoolData, data);
 
             return (
                 <div className={containerClass} style={arialStyle}>
@@ -7627,7 +7742,7 @@
                     <div style={contentStyle}>
                         {data.type === 'SKORSING' && (<div><div className="text-center mb-6"><h3 className="font-bold underline text-[12pt] uppercase">SURAT KEPUTUSAN SKORSING</h3><p>Nomor: {data.nomorSurat}</p></div><p className="mb-2">Yang bertanda tangan di bawah ini:</p><table className="w-full mb-4"><tbody><tr><td className="w-40 align-top">Nama</td><td>: <span className="font-bold">{data.penandaTangan}</span></td></tr><tr><td className="align-top">NIP</td><td>: {data.nipPenandaTangan || '-'}</td></tr><tr><td className="align-top">Jabatan</td><td>: {data.jabatan}</td></tr></tbody></table><p className="mb-2 text-justify">Berdasarkan hasil rapat Dewan Guru dan Tata Tertib Sekolah, dengan ini memberikan sanksi tegas berupa <strong>SKORSING (Pemberhentian Sementara)</strong> kepada siswa:</p><table className="w-full mb-4 pl-4"><tbody><tr><td className="w-40 align-top">Nama Siswa</td><td>: <strong>{data.namaSiswa}</strong></td></tr><tr><td className="align-top">NISN</td><td>: {data.nisn || '-'}</td></tr><tr><td className="align-top">Jenis Kelamin</td><td>: {data.jenisKelamin}</td></tr><tr><td className="align-top">Kelas</td><td>: {data.kelas}</td></tr><tr><td className="align-top">Pelanggaran</td><td className="text-justify">: {data.alasan}</td></tr></tbody></table><p className="mb-2 text-justify">Adapun masa skorsing berlaku selama <strong>{data.lamaSkorsing}</strong>, terhitung mulai tanggal <strong>{formatDate(data.tanggalMulai)}</strong> sampai dengan <strong>{formatDate(data.tanggalSelesai)}</strong>.</p><p className="mb-6 text-justify">Selama masa skorsing, siswa dikembalikan kepada orang tua/wali untuk dibina di rumah.</p>
                             <div className="flex justify-end mt-8 px-4 gap-4 items-end">
-                                 <div className="flex flex-col items-center justify-end h-full pb-2"><img src={qrUrl} alt="Validasi" className="w-[2cm] h-[2cm]" /></div>
+                                 <div className="flex flex-col items-center justify-end h-full pb-2"><QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" /></div>
                                 <div className="text-center min-w-[250px]">
                                     <p className="mb-2">Ditetapkan di: {data.tempat || SUPERAPP_KOTA()}</p><p className="mb-2">Pada Tanggal: {formatDateNoDay(data.tanggal)}</p><p className="mb-16 font-bold">{data.jabatan},</p><p className="font-bold underline whitespace-nowrap">{data.penandaTangan}</p><p>{data.statusIdPenandaTangan || 'NIP'}. {data.nipPenandaTangan}</p>
                                 </div>
@@ -7708,13 +7823,14 @@
 											</div>
 											<div className="min-w-[250px]">
 												<p className="mb-16">Guru Bimbingan dan Konseling,</p>
-												<p className="font-bold underline">{data.namaPetugas || data.createdBy}</p>
+												<p className="font-bold underline">{namaGuru(data.namaPetugas || data.createdBy)}</p>
 												<p>{data.statusIdPetugas || 'NIP'}. {data.nipPetugas || '-'}</p>
 											</div>
 										</div>
 									</div>
 								</div>
-							</div>
+							<div className="mt-3 flex justify-start" style={{ pageBreakInside: 'avoid' }}><QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" /></div>
+</div>
 						)}
 						
 						{/* KERTAS CETAK DISPENSASI SISWA */}
@@ -7785,7 +7901,7 @@
                                 {/* Area Tanda Tangan */}
                                 <div className="flex justify-between items-end mt-4 px-2" style={{ pageBreakInside: 'avoid' }}>
                                     <div className="flex flex-col items-center justify-end h-full pb-2">
-                                        <img src={qrUrl} alt="Validasi" className="w-[2cm] h-[2cm]" />
+                                        <QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" />
                                     </div>
                                     <div className="text-center min-w-[250px]">
                                         <p className="mb-2">{data.tempat || SUPERAPP_KOTA()}, {formatDateNoDay(data.tanggal)}</p>
@@ -7861,7 +7977,7 @@
                                 {/* Area Tanda Tangan */}
                                 <div className="flex justify-between items-end mt-6 px-2" style={{ pageBreakInside: 'avoid' }}>
                                     <div className="flex flex-col items-center justify-end h-full pb-2">
-                                        <img src={qrUrl} alt="Validasi" className="w-[2cm] h-[2cm]" />
+                                        <QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" />
                                     </div>
                                     <div className="text-center min-w-[250px]">
                                         <p className="mb-2">{data.tempat || SUPERAPP_KOTA()}, {formatDateNoDay(data.tanggal)}</p>
@@ -7919,7 +8035,7 @@
 
                                 <div className="flex justify-between items-end mt-12 px-4" style={{ pageBreakInside: 'avoid' }}>
                                     <div className="flex flex-col items-center justify-end h-full pb-2">
-                                        <img src={qrUrl} alt="Validasi" className="w-[2.2cm] h-[2.2cm]" />
+                                        <QrDokumen src={qrUrl} className="w-[2.2cm] h-[2.2cm]" />
                                     </div>
                                     <div className="text-center min-w-[250px]">
                                         <p className="mb-16">{data.jabatan},</p>
@@ -7999,7 +8115,7 @@
                                         )}
                                     </div>
                                     <div className="flex flex-col items-center justify-end h-full pb-2">
-                                        <img src={qrUrl} alt="Validasi" className="w-[2cm] h-[2cm]" />
+                                        <QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" />
                                     </div>
                                     <div className="text-center min-w-[250px]">
                                         <p className="mb-2">{data.tempat || SUPERAPP_KOTA()}, {formatDateNoDay(data.tanggal)}</p>
@@ -8094,7 +8210,8 @@
 										<p className="font-bold underline">{data.namaOrangTua}</p>
 									</div>
 								</div>
-							</div>
+							<div className="mt-3 flex justify-start" style={{ pageBreakInside: 'avoid' }}><QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" /></div>
+</div>
 						)}
 						
 						{/* KERTAS CETAK SURAT PERINGATAN (SP) - VERSI RAPI & POSITIF */}
@@ -8143,7 +8260,7 @@
 								{/* Blok Tanda Tangan & QR Code Rapat */}
 								<div className="flex justify-between items-end mt-6 px-6" style={{ pageBreakInside: 'avoid' }}>
 									<div className="flex flex-col items-center justify-end pb-0">
-										{qrUrl && <img src={qrUrl} alt="QR" className="w-[55px] h-[55px]" />}
+										{qrUrl && <QrDokumen src={qrUrl} className="w-[55px] h-[55px]" />}
 									</div>
 									
 									<div className="text-center min-w-[200px]">
@@ -8211,7 +8328,7 @@
 
                                 <div className="flex justify-between items-end mt-10 px-4" style={{ pageBreakInside: 'avoid' }}>
                                     <div className="flex flex-col items-center justify-end h-full pb-2">
-                                        <img src={qrUrl} alt="Validasi" className="w-[2cm] h-[2cm]" />
+                                        <QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" />
                                     </div>
                                     <div className="text-center min-w-[250px]">
                                         <p className="mb-16 font-bold">{data.jabatan},</p>
@@ -8273,7 +8390,7 @@
 
 								<div className="flex justify-between items-end mt-8 px-4" style={{ pageBreakInside: 'avoid' }}>
 									<div className="flex flex-col items-center justify-end h-full pb-2">
-										<img src={qrUrl} alt="Validasi" className="w-[2.2cm] h-[2.2cm]" />
+										<QrDokumen src={qrUrl} className="w-[2.2cm] h-[2.2cm]" />
 									</div>
 									<div className="text-center min-w-[250px]">
 										<p className="mb-2">{data.tempat || SUPERAPP_KOTA()}, {formatDateNoDay(data.tanggal)}</p>
@@ -8341,7 +8458,7 @@
 
 								<div className="flex justify-between items-end mt-4 px-2" style={{ pageBreakInside: 'avoid' }}>
 									<div className="flex flex-col items-center justify-end h-full pb-2">
-										<img src={qrUrl} alt="Validasi" className="w-[2cm] h-[2cm]" />
+										<QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" />
 									</div>
 									<div className="text-center min-w-[250px]">
 										<p className="mb-2">{data.tempat || SUPERAPP_KOTA()}, {formatDateNoDay(data.tanggal)}</p>
@@ -8435,13 +8552,14 @@
 											<div className="min-w-[250px]">
 												<p className="mb-1">Mengetahui,</p>
 												<p className="mb-16">Guru Bimbingan dan Konseling,</p>
-												<p className="font-bold underline">{data.namaPetugas || data.createdBy}</p>
+												<p className="font-bold underline">{namaGuru(data.namaPetugas || data.createdBy)}</p>
 												<p>{data.statusIdPetugas || 'NIP'}. {data.nipPetugas || '-'}</p>
 											</div>
 										</div>
 									</div>
 								</div>
-							</div>
+							<div className="mt-3 flex justify-start" style={{ pageBreakInside: 'avoid' }}><QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" /></div>
+</div>
 							);
 						})()}
 						
@@ -8455,8 +8573,7 @@
                             <p className="mb-2 font-bold">Dengan ini menyatakan dengan sesungguhnya bahwa:</p>
                             <div className="border border-black p-4 mb-4 bg-gray-50 print:bg-transparent min-h-[100px] text-justify italic">"{data.isiPernyataan}"</div>
                             <p className="mb-4 text-justify">Demikian surat pernyataan ini saya buat dengan sadar tanpa paksaan dari pihak manapun.</p>
-                            <div className="flex justify-between items-end mt-4 px-2"><div className="text-center min-w-[200px] mb-8"><p className="mb-12">Siswa Yang Bersangkutan,</p><p className="font-bold underline whitespace-nowrap">{data.namaSiswa}</p><p className="text-[10pt]">NIS. {data.nisn || '........................'}</p></div><div className="text-center min-w-[250px] mb-8"><p className="mb-2">{data.tempat || SUPERAPP_KOTA()}, {formatDateNoDay(data.tanggal)}</p><p className="mb-12">Orang Tua / Wali,</p><p className="font-bold underline whitespace-nowrap">{data.namaOrangTua}</p></div></div>
-                            <div className="flex justify-center mt-0 gap-4 items-end"><div className="flex flex-col items-center justify-end h-full pb-2"><img src={qrUrl} alt="Validasi" className="w-[2cm] h-[2cm]" /></div><div className="text-center min-w-[250px]"><p className="mb-12">Mengetahui,<br/>{data.jabatan}</p><p className="font-bold underline whitespace-nowrap">{data.penandaTangan}</p><p>{data.statusIdPenandaTangan || 'NIP'}. {data.nipPenandaTangan}</p></div></div>
+                            <div className="grid items-end mt-4" style={{ gridTemplateColumns: '1fr 2.4cm 1fr', pageBreakInside: 'avoid' }}><div className="text-center mb-6"><p className="mb-12">Siswa Yang Bersangkutan,</p><p className="font-bold underline whitespace-nowrap">{data.namaSiswa}</p><p className="text-[10pt]">NIS. {data.nisn || '........................'}</p></div><div /><div className="text-center mb-6"><p className="mb-2">{data.tempat || SUPERAPP_KOTA()}, {formatDateNoDay(data.tanggal)}</p><p className="mb-12">Orang Tua / Wali,</p><p className="font-bold underline whitespace-nowrap">{data.namaOrangTua}</p><p className="text-[10pt]">&nbsp;</p></div><div className="text-center"><p className="mb-12"><br/>Wali Kelas,</p><p className="font-bold underline whitespace-nowrap">{data.namaWaliKelas || '..............................'}</p><p>{data.statusIdWaliKelas || 'NIP'}. {data.nipWaliKelas || '-'}</p></div><div className="flex flex-col items-center justify-end pb-2"><QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" /></div><div className="text-center"><p className="mb-12">Mengetahui,<br/>{data.jabatan}</p><p className="font-bold underline whitespace-nowrap">{data.penandaTangan}</p><p>{data.statusIdPenandaTangan || 'NIP'}. {data.nipPenandaTangan}</p></div></div>
                         </div>)}
                         
                         {data.type === 'PERNYATAAN_KELOMPOK' && (
@@ -8567,7 +8684,7 @@
                                     </table>
 
                                     <div className="flex justify-center mt-4 gap-4 items-end" style={{ pageBreakInside: 'avoid' }}>
-                                        <div className="flex flex-col items-center justify-end h-full pb-2"><img src={qrUrl} alt="Validasi" className="w-[2cm] h-[2cm]" /></div>
+                                        <div className="flex flex-col items-center justify-end h-full pb-2"><QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" /></div>
                                         <div className="text-center min-w-[250px]">
                                             <p className="mb-1">{data.tempat || SUPERAPP_KOTA()}, {formatDateNoDay(data.tanggal)}</p>
                                             <p className="mb-12">Mengetahui,<br/>{data.jabatan}</p>
@@ -8579,9 +8696,9 @@
                             </div>
                         )}
 
-                        {data.type === 'UNDANGAN' && (<div><div className="flex justify-between mb-4"><div><table className="leading-snug"><tbody><tr><td>Nomor</td><td>: {data.nomorSurat}</td></tr><tr><td>Lampiran</td><td>: {data.lampiran || '-'}</td></tr><tr><td>Perihal</td><td className="font-bold">: {data.perihal || 'Undangan'}</td></tr></tbody></table></div><div className="text-right"><p>{data.tempat || SUPERAPP_KOTA()}, {formatDateNoDay(data.tanggal)}</p></div></div><p className="mb-2">Yth. Bapak/Ibu/Wali dari:</p><table className="w-full mb-4 pl-4"><tbody><tr><td className="w-40 align-top">Nama Siswa</td><td>: <strong>{data.namaSiswa}</strong></td></tr><tr><td className="align-top">Kelas</td><td>: {data.kelas}</td></tr><tr><td className="align-top">NISN</td><td>: {data.nisn || '-'}</td></tr></tbody></table><p className="mb-4">Di Tempat</p><p className="mb-4 text-justify">Dengan hormat,<br/>Dalam rangka menjalin sinergi yang baik untuk mendukung proses belajar dan perkembangan positif ananda tercinta di sekolah, kami bermaksud mengundang Bapak/Ibu untuk bersilaturahmi dan berdiskusi pada:</p><table className="w-full mb-3 pl-4"><tbody><tr><td className="w-40 py-1">Hari / Tanggal</td><td>: {data.hariTanggalAcara}</td></tr><tr><td className="py-1">Waktu</td><td>: {data.waktuAcara}</td></tr><tr><td className="py-1">Tempat</td><td>: {data.tempatAcara}</td></tr></tbody></table><div className="mb-6"><p className="mb-3">Adapun hal penting yang akan kita diskusikan bersama terkait dengan:</p><div className="border border-black p-3 text-center w-[85%] mx-auto bg-gray-50 print:bg-transparent">"{data.keperluan}"</div></div><p className="mb-8 text-justify">Mengingat pentingnya acara tersebut, kami sangat mengharapkan kehadiran Bapak/Ibu tepat pada waktunya. Atas perhatian dan kerjasamanya kami ucapkan terima kasih.</p><div className="flex justify-between mt-12 px-8">{data.namaWaliKelas && (<div className="text-center min-w-[200px]"><p className="mb-16">Mengetahui,<br/>Wali Kelas</p><p className="font-bold underline whitespace-nowrap">{data.namaWaliKelas}</p><p>{data.statusIdWaliKelas || 'NIP'}. {data.nipWaliKelas || '-'}</p></div>)}<div className="flex gap-4 items-end ml-auto"><div className="flex flex-col items-center justify-end h-full pb-2"><img src={qrUrl} alt="Validasi" className="w-[2cm] h-[2cm]" /></div><div className="text-center min-w-[250px]"><p className="mb-16"><br/>{data.jabatan}</p><p className="font-bold underline whitespace-nowrap">{data.penandaTangan}</p><p>{data.statusIdPenandaTangan || 'NIP'}. {data.nipPenandaTangan}</p></div></div></div></div>)}
+                        {data.type === 'UNDANGAN' && (<div><div className="flex justify-between mb-4"><div><table className="leading-snug"><tbody><tr><td>Nomor</td><td>: {data.nomorSurat}</td></tr><tr><td>Lampiran</td><td>: {data.lampiran || '-'}</td></tr><tr><td>Perihal</td><td className="font-bold">: {data.perihal || 'Undangan'}{data.panggilanKe ? ' (Panggilan ' + data.panggilanKe + ')' : ''}</td></tr></tbody></table></div><div className="text-right"><p>{data.tempat || SUPERAPP_KOTA()}, {formatDateNoDay(data.tanggal)}</p></div></div><p className="mb-2">Yth. Bapak/Ibu/Wali dari:</p><table className="w-full mb-4 pl-4"><tbody><tr><td className="w-40 align-top">Nama Siswa</td><td>: <strong>{data.namaSiswa}</strong></td></tr><tr><td className="align-top">Kelas</td><td>: {data.kelas}</td></tr><tr><td className="align-top">NISN</td><td>: {data.nisn || '-'}</td></tr></tbody></table><p className="mb-4">Di Tempat</p><p className="mb-4 text-justify">Dengan hormat,<br/>Dalam rangka menjalin sinergi yang baik untuk mendukung proses belajar dan perkembangan positif ananda tercinta di sekolah, kami bermaksud mengundang Bapak/Ibu untuk bersilaturahmi dan berdiskusi pada:</p><table className="w-full mb-3 pl-4"><tbody><tr><td className="w-40 py-1">Hari / Tanggal</td><td>: {data.hariTanggalAcara}</td></tr><tr><td className="py-1">Waktu</td><td>: {data.waktuAcara}</td></tr><tr><td className="py-1">Tempat</td><td>: {data.tempatAcara}</td></tr></tbody></table><div className="mb-6"><p className="mb-3">Adapun hal penting yang akan kita diskusikan bersama terkait dengan:</p><p className="text-justify whitespace-pre-line leading-relaxed">{data.keperluan}</p></div><p className="mb-8 text-justify">Mengingat pentingnya acara tersebut, kami sangat mengharapkan kehadiran Bapak/Ibu tepat pada waktunya. Atas perhatian dan kerjasamanya kami ucapkan terima kasih.</p><div className="flex justify-between mt-12 px-8">{data.namaWaliKelas && (<div className="text-center min-w-[200px]"><p className="mb-16"><br/>Wali Kelas,</p><p className="font-bold underline whitespace-nowrap">{data.namaWaliKelas}</p><p>{data.statusIdWaliKelas || 'NIP'}. {data.nipWaliKelas || '-'}</p></div>)}<div className="flex gap-4 items-end ml-auto"><div className="flex flex-col items-center justify-end h-full pb-2"><QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" /></div><div className="text-center min-w-[250px]"><p className="mb-16"><br/>{data.jabatan}</p><p className="font-bold underline whitespace-nowrap">{data.penandaTangan}</p><p>{data.statusIdPenandaTangan || 'NIP'}. {data.nipPenandaTangan}</p></div></div></div>{data.mengetahuiNama && (<div className="flex justify-center mt-2" style={{ pageBreakInside: 'avoid' }}><div className="text-center min-w-[250px]"><p>Mengetahui,</p><p className="mb-16">{data.mengetahuiJabatan}</p><p className="font-bold underline whitespace-nowrap">{data.mengetahuiNama}</p><p>{data.mengetahuiStatusId || 'NIP'}. {data.mengetahuiNip || '-'}</p></div></div>)}</div>)}
                         
-                        {data.type === 'KONTRAK' && (<div><div className="text-center mb-4"><h3 className="font-bold underline text-[12pt] uppercase">KONTRAK PERILAKU SISWA</h3></div><table className="w-full mb-2 border-collapse border border-black text-[11pt]"><tbody><tr><td className="border border-black p-1 font-bold bg-gray-100" colSpan="2">INFORMASI SISWA</td></tr><tr><td className="border border-black p-1 w-48">Nama Siswa</td><td className="border border-black p-1 font-bold">{data.namaSiswa}</td></tr><tr><td className="border border-black p-1">NISN</td><td className="border border-black p-1">{data.nisn}</td></tr><tr><td className="border border-black p-1">Kelas / Gender</td><td className="border border-black p-1">{data.kelas} / {data.jenisKelamin}</td></tr><tr><td className="border border-black p-1">Tanggal Kontrak</td><td className="border border-black p-1">{formatDate(data.tanggalKontrak)}</td></tr><tr><td className="border border-black p-1">Tanggal Tinjauan</td><td className="border border-black p-1">{formatDate(data.tanggalTinjauan) || '-'}</td></tr></tbody></table><div className="space-y-2 text-[11pt]"><div className="border border-black p-1"><p className="font-bold underline mb-0.5">Deskripsi Perilaku yang Akan Diubah:</p><p className="whitespace-pre-line leading-snug">{data.deskripsiPerilaku}</p></div><div className="border border-black p-1"><p className="font-bold underline mb-0.5">Tujuan Perubahan Perilaku:</p><p className="whitespace-pre-line leading-snug">{data.tujuanPerubahan}</p></div><div className="border border-black p-1"><p className="font-bold underline mb-0.5">Rencana Tindakan Siswa:</p><p className="whitespace-pre-line leading-snug">{data.rencanaTindakan}</p></div><div className="grid grid-cols-2 gap-2"><div className="border border-black p-1"><p className="font-bold underline mb-0.5">Konsekuensi:</p><p className="whitespace-pre-line leading-snug">{data.konsekuensi}</p></div><div className="border border-black p-1"><p className="font-bold underline mb-0.5">Status Kontrak:</p><p className="font-bold uppercase leading-snug">{data.statusKontrak}</p></div></div></div><p className="mt-4 mb-2 text-justify text-[11pt] leading-snug">Saya telah membaca dan memahami isi kontrak ini. Saya setuju untuk mengikuti rencana di atas dan menerima konsekuensi yang telah ditetapkan.</p><div className="flex justify-between items-end mt-4 px-2 text-[11pt]"><div className="text-center min-w-[200px] mb-8"><p className="mb-12">Siswa,</p><p className="font-bold underline whitespace-nowrap">{data.namaSiswa}</p></div><div className="text-center min-w-[200px] mb-8"><p className="mb-12">Orang Tua / Wali,</p><p className="font-bold underline">..............................</p></div></div><div className="flex justify-center mt-0 gap-4 items-end"><div className="flex flex-col items-center justify-end h-full pb-2"><img src={qrUrl} alt="Validasi" className="w-[2cm] h-[2cm]" /></div><div className="text-center min-w-[250px]"><p className="mb-1">Mengetahui,</p><p className="mb-12">{data.jabatan}</p><p className="font-bold underline whitespace-nowrap">{data.penandaTangan}</p><p>{data.statusIdPenandaTangan || 'NIP'}. {data.nipPenandaTangan}</p></div></div></div>)}
+                        {data.type === 'KONTRAK' && (<div><div className="text-center mb-4"><h3 className="font-bold underline text-[12pt] uppercase">KONTRAK PERILAKU SISWA</h3></div><table className="w-full mb-2 border-collapse border border-black text-[11pt]"><tbody><tr><td className="border border-black p-1 font-bold bg-gray-100" colSpan="2">INFORMASI SISWA</td></tr><tr><td className="border border-black p-1 w-48">Nama Siswa</td><td className="border border-black p-1 font-bold">{data.namaSiswa}</td></tr><tr><td className="border border-black p-1">NISN</td><td className="border border-black p-1">{data.nisn}</td></tr><tr><td className="border border-black p-1">Kelas / Gender</td><td className="border border-black p-1">{data.kelas} / {data.jenisKelamin}</td></tr><tr><td className="border border-black p-1">Tanggal Kontrak</td><td className="border border-black p-1">{formatDate(data.tanggalKontrak)}</td></tr><tr><td className="border border-black p-1">Tanggal Tinjauan</td><td className="border border-black p-1">{formatDate(data.tanggalTinjauan) || '-'}</td></tr></tbody></table><div className="space-y-2 text-[11pt]"><div className="border border-black p-1"><p className="font-bold underline mb-0.5">Deskripsi Perilaku yang Akan Diubah:</p><p className="whitespace-pre-line leading-snug">{data.deskripsiPerilaku}</p></div><div className="border border-black p-1"><p className="font-bold underline mb-0.5">Tujuan Perubahan Perilaku:</p><p className="whitespace-pre-line leading-snug">{data.tujuanPerubahan}</p></div><div className="border border-black p-1"><p className="font-bold underline mb-0.5">Rencana Tindakan Siswa:</p><p className="whitespace-pre-line leading-snug">{data.rencanaTindakan}</p></div><div className="grid grid-cols-2 gap-2"><div className="border border-black p-1"><p className="font-bold underline mb-0.5">Konsekuensi:</p><p className="whitespace-pre-line leading-snug">{data.konsekuensi}</p></div><div className="border border-black p-1"><p className="font-bold underline mb-0.5">Status Kontrak:</p><p className="font-bold uppercase leading-snug">{data.statusKontrak}</p></div></div></div><p className="mt-4 mb-2 text-justify text-[11pt] leading-snug">Saya telah membaca dan memahami isi kontrak ini. Saya setuju untuk mengikuti rencana di atas dan menerima konsekuensi yang telah ditetapkan.</p><div className="grid items-end mt-4" style={{ gridTemplateColumns: '1fr 2.4cm 1fr', pageBreakInside: 'avoid' }}><div className="text-center mb-6"><p className="mb-12">Siswa,</p><p className="font-bold underline whitespace-nowrap">{data.namaSiswa}</p></div><div /><div className="text-center mb-6"><p className="mb-12">Orang Tua / Wali,</p><p className="font-bold underline">..............................</p></div><div className="text-center"><p className="mb-1">&nbsp;</p><p className="mb-12">Wali Kelas,</p><p className="font-bold underline whitespace-nowrap">{data.namaWaliKelas || '..............................'}</p><p>{data.statusIdWaliKelas || 'NIP'}. {data.nipWaliKelas || '-'}</p></div><div className="flex flex-col items-center justify-end pb-2"><QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" /></div><div className="text-center"><p className="mb-1">Mengetahui,</p><p className="mb-12">{data.jabatan}</p><p className="font-bold underline whitespace-nowrap">{data.penandaTangan}</p><p>{data.statusIdPenandaTangan || 'NIP'}. {data.nipPenandaTangan}</p></div></div></div>)}
 
                         {data.type === 'TUGAS_HOMEVISIT' && (
                             <div>
@@ -8652,7 +8769,7 @@
                                 </div>
                                 <p className="mb-3 text-justify">Demikian surat tugas ini diberikan untuk dilaksanakan dengan penuh tanggung jawab.</p>
                                 <div className="flex justify-end gap-4 items-end">
-                                    <div className="flex flex-col items-center justify-end h-full pb-2"><img src={qrUrl} alt="Validasi" className="w-[2cm] h-[2cm]" /></div>
+                                    <div className="flex flex-col items-center justify-end h-full pb-2"><QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" /></div>
                                     <div className="text-center min-w-[250px]">
                                         <p className="mb-2">{data.tempat || SUPERAPP_KOTA()}, {formatDateNoDay(data.tanggal)}</p>
                                         <p className="mb-16 font-bold">{data.jabatan},</p>
@@ -8699,7 +8816,7 @@
                                         <p>{data.statusIdPenandaTangan || 'NIP'}. {data.nipPenandaTangan}</p>
                                     </div>
                                     <div className="flex flex-col items-center justify-end h-full pb-2">
-                                        <img src={qrUrl} alt="Validasi" className="w-[2cm] h-[2cm]" />
+                                        <QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" />
                                     </div>
                                     <div className="text-center min-w-[250px]">
                                         <p className="mb-1">{data.tempat || SUPERAPP_KOTA()}, {formatDateNoDay(data.tanggal)}</p>
@@ -8835,7 +8952,8 @@
                                 </div>
 
 								{/* HALAMAN 2: LAMPIRAN (Akan tercetak di halaman baru otomatis saat print) */}
-								<div style={{ pageBreakBefore: 'always' }} className="pt-8">
+								<div className="mt-3 flex justify-start" style={{ pageBreakInside: 'avoid' }}><QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" /></div>
+<div style={{ pageBreakBefore: 'always' }} className="pt-8">
 									<div className="text-center mb-6">
 										<h3 className="font-bold underline text-[12pt] uppercase">LAMPIRAN DAFTAR HADIR</h3>
 										<p>Kegiatan Konferensi Kasus Siswa a.n. {data.namaSiswa}</p>
@@ -8914,7 +9032,7 @@
                                         <p>{data.statusIdPetugas || 'NIP'}. {data.nipPetugas || '-'}</p>
                                     </div>
                                     <div className="flex gap-4 items-end">
-                                        <div className="flex flex-col items-center justify-end h-full pb-2"><img src={qrUrl} alt="Validasi" className="w-[2cm] h-[2cm]" /></div>
+                                        <div className="flex flex-col items-center justify-end h-full pb-2"><QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" /></div>
                                         <div className="text-center min-w-[200px]">
                                             <p className="mb-16">Mengetahui,<br/>{data.jabatan}</p>
                                             <p className="font-bold underline">{data.penandaTangan}</p>
@@ -8979,7 +9097,8 @@
 										</div>
 									</div>
 								</div>
-							</div>
+							<div className="mt-3 flex justify-start" style={{ pageBreakInside: 'avoid' }}><QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" /></div>
+</div>
 						)}
 						
 						{data.type === 'KONSELING_KELOMPOK' && (
@@ -9033,7 +9152,8 @@
                                 </div>
 
 								{/* HALAMAN 2: LAMPIRAN (Akan tercetak di halaman baru otomatis) */}
-								<div style={{ pageBreakBefore: 'always' }} className="pt-8">
+								<div className="mt-3 flex justify-start" style={{ pageBreakInside: 'avoid' }}><QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" /></div>
+<div style={{ pageBreakBefore: 'always' }} className="pt-8">
 									<div className="text-center mb-6">
 										<h3 className="font-bold underline text-[12pt] uppercase">DAFTAR HADIR & IKRAR KERAHASIAAN KLIEN</h3>
 										<h3 className="font-bold text-[12pt] uppercase">KONSELING KELOMPOK</h3>
@@ -9127,7 +9247,8 @@
 								</div>
 
 								{/* HALAMAN 2: LAMPIRAN (Akan tercetak di halaman baru otomatis) */}
-								<div style={{ pageBreakBefore: 'always' }} className="pt-8">
+								<div className="mt-3 flex justify-start" style={{ pageBreakInside: 'avoid' }}><QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" /></div>
+<div style={{ pageBreakBefore: 'always' }} className="pt-8">
 									<div className="text-center mb-6">
 										<h3 className="font-bold underline text-[12pt] uppercase">DAFTAR HADIR PESERTA</h3>
 										<h3 className="font-bold text-[12pt] uppercase">BIMBINGAN KELOMPOK</h3>
@@ -9249,7 +9370,8 @@
 										</div>
 									</div>
 								</div>
-							</div>
+							<div className="mt-3 flex justify-start" style={{ pageBreakInside: 'avoid' }}><QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" /></div>
+</div>
 						)}
 
                         {data.type === 'SKBB' && (
@@ -9292,7 +9414,7 @@
                                 <p className="mb-6 text-justify indent-8">Demikian surat keterangan ini dibuat dengan sesungguhnya untuk dapat dipergunakan sebagaimana mestinya.</p>
 
                                 <div className="flex justify-end gap-4 items-end mt-12">
-                                    <div className="flex flex-col items-center justify-end h-full pb-2"><img src={qrUrl} alt="Validasi" className="w-[2cm] h-[2cm]" /></div>
+                                    <div className="flex flex-col items-center justify-end h-full pb-2"><QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" /></div>
                                     <div className="text-center min-w-[250px]">
                                         <p className="mb-2">{data.tempat || SUPERAPP_KOTA()}, {formatDateNoDay(data.tanggal)}</p>
                                         <p className="mb-16">{data.jabatan},</p>
@@ -9373,7 +9495,8 @@
                                     </div>
 
                                     {/* LEMBAR 2: TABEL TANDA TANGAN */}
-                                    <div style={{ pageBreakBefore: 'always' }} className="pt-6">
+                                    <div className="mt-3 flex justify-start" style={{ pageBreakInside: 'avoid' }}><QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" /></div>
+<div style={{ pageBreakBefore: 'always' }} className="pt-6">
                                         <div className="text-center mb-6">
                                             <h3 className="font-bold underline text-[12pt] uppercase">DAFTAR HADIR & TANDA TANGAN</h3>
                                             <p className="text-sm">Berita Acara Mediasi — {formatDate(data.tanggal)}</p>
@@ -9560,7 +9683,8 @@
                                     </div>
 
                                     {/* LEMBAR 2: TABEL TANDA TANGAN DINAMIS */}
-                                    <div style={{ pageBreakBefore: 'always' }} className="pt-6">
+                                    <div className="mt-3 flex justify-start" style={{ pageBreakInside: 'avoid' }}><QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" /></div>
+<div style={{ pageBreakBefore: 'always' }} className="pt-6">
                                         <div className="text-center mb-6">
                                             <h3 className="font-bold underline text-[12pt] uppercase">DAFTAR HADIR & TANDA TANGAN</h3>
                                             <p className="text-sm">Berita Acara Kolaborasi — {formatDate(data.tanggal)}</p>
@@ -9712,7 +9836,7 @@
 									{/* BLOK TANDA TANGAN DI SEBELAH KANAN */}
 									<div className="flex gap-4 items-end">
 										<div className="flex flex-col items-center justify-end h-full pb-2">
-											{qrUrl && <img src={qrUrl} alt="Validasi" className="w-[2.2cm] h-[2.2cm]" />}
+											{qrUrl && <QrDokumen src={qrUrl} className="w-[2.2cm] h-[2.2cm]" />}
 										</div>
 										<div className="text-center min-w-[250px]">
 											<p className="mb-1">Ditetapkan di: {data.tempat || SUPERAPP_KOTA()}</p>
@@ -9840,18 +9964,13 @@
 									
 									{/* BARCODE VALIDASI DI TENGAH */}
 									<div className="absolute left-1/2 bottom-6 transform -translate-x-1/2 flex flex-col items-center">
-										<img 
-											src={`https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(`Dokumen Resmi Sekolah\nPerihal: Surat Perkembangan Siswa\nNama: ${data.namaSiswa}\nKelas: ${data.kelas}\nTanggal: ${formatDateNoDay(data.tanggal)}\nStatus: VALID`)}`} 
-											alt="QR Code" 
-											className="w-[65px] h-[65px]"
-										/>
-										<p className="text-[7pt] mt-1 text-gray-500 font-bold tracking-widest">VALIDASI</p>
+										<QrDokumen src={qrUrl} className="w-[65px] h-[65px]" />
 									</div>
 
 									<div className="text-center min-w-[200px]">
 										<p>{data.tempat || SUPERAPP_KOTA()}, {formatDateNoDay(data.tanggal)}</p>
 										<p className="mb-16">Guru Bimbingan dan Konseling,</p>
-										<p className="font-bold underline whitespace-nowrap">{data.guruBK || data.createdBy}</p>
+										<p className="font-bold underline whitespace-nowrap">{namaGuru(data.guruBK || data.createdBy)}</p>
 										<p className="text-[10pt]">{data.statusIdGuruBK || 'NIP'}. {data.nipGuruBK || '-'}</p>
 									</div>
 								</div>
@@ -9884,7 +10003,7 @@
 													<tr>
 														<td className="w-32 align-top">Guru BK</td>
 														<td className="w-4 align-top">:</td>
-														<td className="align-top font-bold">{data.guruBK || data.createdBy}</td>
+														<td className="align-top font-bold">{namaGuru(data.guruBK || data.createdBy)}</td>
 													</tr>
 													<tr>
 														<td className="w-32 align-top">NIP</td>
@@ -10123,7 +10242,8 @@
                                             )}
                                         </div>
                                     </div>
-                                </div>
+                                <div className="mt-3 flex justify-start" style={{ pageBreakInside: 'avoid' }}><QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" /></div>
+</div>
                             );
                         })()}
 						
@@ -10214,7 +10334,7 @@
                                         <p>{data.statusIdPenandaTangan || 'NIP'}. {data.nipPenandaTangan || '-'}</p>
                                     </div>
                                     <div className="flex flex-col items-center justify-end h-full pb-2">
-                                        <img src={qrUrl} alt="Validasi" className="w-[2cm] h-[2cm]" />
+                                        <QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" />
                                     </div>
                                     <div className="text-center min-w-[200px]">
                                         <p className="mb-1">{data.tempat || SUPERAPP_KOTA()}, {formatDateNoDay(data.tanggal)}</p>
@@ -10291,7 +10411,8 @@
 									</div>
 								  </div>
 								</div>
-                            </div>
+                            <div className="mt-3 flex justify-start" style={{ pageBreakInside: 'avoid' }}><QrDokumen src={qrUrl} className="w-[2cm] h-[2cm]" /></div>
+</div>
                         )}
 
                     </div>
