@@ -116,6 +116,45 @@
     document.body.appendChild(m); ya.focus();
   }
 
+  // Popup isian PIN. kolom = [[nama, label, tipe]]; kirim(nilai) dipanggil saat OK.
+  function formPin(judul, kolom, kirim) {
+    var m = document.createElement("div");
+    m.className = "modal"; m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true");
+    m.innerHTML = '<form class="modal-card" novalidate><h2></h2><div class="isian"></div><p class="msg" role="alert" hidden></p>' +
+      '<div class="modal-actions" style="justify-content:center"><button type="button" class="btn ghost">Batal</button><button type="submit" class="btn primary">OK</button></div></form>';
+    m.querySelector("h2").textContent = judul;
+    kolom.forEach(function (k) {
+      var l = document.createElement("label"), i = document.createElement("input");
+      l.textContent = k[1]; i.name = k[0]; i.type = k[2] || "password"; i.autocomplete = "off";
+      if (i.type === "password") { i.inputMode = "numeric"; i.maxLength = 6; }
+      l.appendChild(i); m.querySelector(".isian").appendChild(l);
+    });
+    m.querySelector(".ghost").addEventListener("click", function () { m.remove(); });
+    m.querySelector("form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var v = {}, msg = m.querySelector(".msg");
+      kolom.forEach(function (k) { v[k[0]] = e.target.elements[k[0]].value.trim(); });
+      if (kolom.some(function (k) { return !v[k[0]]; })) return setMsg(msg, "Semua kolom wajib diisi.");
+      if ("ulang" in v && v.ulang !== v.pin_baru) return setMsg(msg, "PIN tidak sama.");
+      m.remove(); kirim(v);
+    });
+    document.body.appendChild(m); m.querySelector("input").focus();
+  }
+  var BUAT = [["pin_baru", "PIN baru (6 angka)"], ["ulang", "Ulangi PIN baru"]];
+
+  function aksiPin(data) {
+    data.username = session.user.username; data.token = session.token;
+    api(data).then(function (r) {
+      if (r.status === "success" && data.action === "ganti_pin") return logout(r.message);
+      popup(r.status === "success" ? "✅" : "⚠️", "PIN", r.message || "Gagal.", "Tutup");
+    }).catch(function () { popup("⚠️", "PIN", "Tidak dapat terhubung ke server.", "Tutup"); });
+  }
+  function bukaGantiPin() {
+    formPin("Ganti PIN", [["pin_lama", "PIN lama"]].concat(BUAT), function (v) {
+      aksiPin({ action: "ganti_pin", pin_lama: v.pin_lama, pin_baru: v.pin_baru });
+    });
+  }
+
   function showLogin(notice) {
     kodeBaru();
     show("login");
@@ -264,7 +303,10 @@
     ["nama", "tahun", "semester"].forEach(function (k) {
       var s = el("span", "", (window.SUPERAPP_IDENTITAS || {})[k] || ""); s.setAttribute("data-identitas", k); info.appendChild(s);
     });
-    [el("p", "tgl"), el("h2"), info].forEach(function (x) { teks.appendChild(x); });
+    var pin = el("button", "btn ghost", "🔒 Ganti PIN");
+    pin.type = "button"; pin.setAttribute("style", "margin-top:10px;padding:8px 14px;font-size:13px");
+    pin.addEventListener("click", bukaGantiPin);
+    [el("p", "tgl"), el("h2"), info, pin].forEach(function (x) { teks.appendChild(x); });
     var sisi = el("div", "hero-sisi"), langit = el("div", "langit"); langit.setAttribute("aria-hidden", "true");
     sisi.appendChild(langit); sisi.appendChild(el("div", "jam"));
     hero.appendChild(teks); hero.appendChild(sisi); home.appendChild(hero);
@@ -357,7 +399,8 @@
     $("home").hidden = true; $("frames").hidden = false;
     $("crumb-title").textContent = app.name + " · " + app.sub; document.title = app.name + " — SOBAT BK";
     $("btn-reload").hidden = false;
-    var nt = $("btn-newtab"); nt.hidden = false; nt.href = "apps/" + app.slug + "/index.html";
+    var nt = $("btn-newtab"); nt.hidden = !app.standalone;   // hanya portal publik
+    nt.href = "apps/" + app.slug + "/index.html";
 
     Object.keys(frames).forEach(function (k) { frames[k].classList.toggle("on", k === app.slug); });
     var f = frames[app.slug];
@@ -393,13 +436,26 @@
     var u = $("lg-user").value.trim(), p = $("lg-pass").value;
     if (!u || !p) return setMsg($("login-msg"), "Username dan password wajib diisi.");
     if ($("lg-kode").value.trim().toUpperCase() !== kode) { kodeBaru(); return setMsg($("login-msg"), "Kode keamanan salah. Ketik kode yang baru."); }
+    masuk({ action: "login", username: u, password: p }, $("lg-remember").checked);
+  });
+
+  function masuk(data, ingat) {
     var btn = $("lg-submit"); btn.disabled = true; btn.textContent = "Memeriksa…"; setMsg($("login-msg"), "");
-    api({ action: "login", username: u, password: p })
+    api(data)
       .then(function (r) {
+        if (r.status === "perlu_pin") return formPin("Masukkan PIN", [["pin", "PIN 6 angka"]], function (v) {
+          masuk({ action: "login", username: data.username, password: data.password, pin: v.pin }, ingat);
+        });
+        if (r.status === "buat_pin" || r.kode === "LEMAH") {
+          if (r.message) setMsg($("login-msg"), r.message);
+          return formPin("Buat PIN Anda", BUAT, function (v) {
+            masuk({ action: "login", username: data.username, password: data.password, pin_baru: v.pin_baru }, ingat);
+          });
+        }
         if (r.status !== "success") { kodeBaru(); return setMsg($("login-msg"), r.message || "Login gagal."); }
         clearChildSessions();                                   // buang sisa sesi akun lain
         session = { user: r.user, token: r.token, exp: Date.now() + SESSION_MS };
-        saveSession(session, $("lg-remember").checked);
+        saveSession(session, ingat);
         $("lg-pass").value = "";
         history.replaceState(null, "", location.pathname + location.search);
         showApp();
@@ -407,7 +463,7 @@
       })
       .catch(function () { setMsg($("login-msg"), "Tidak dapat terhubung ke server. Periksa internet Anda."); })
       .finally(function () { btn.disabled = false; btn.textContent = "Masuk"; });
-  });
+  }
 
   $("pw-toggle").addEventListener("click", function () {
     var i = $("lg-pass"), show = i.type === "password";

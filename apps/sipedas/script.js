@@ -77,10 +77,6 @@
 			if (action !== 'login' && action !== 'setup' && userAktif.token) {
 				payload.token = userAktif.token;
 			}
-			// Tandai request dari tamu
-			if (userAktif.Role && userAktif.Role.toLowerCase() === 'tamu') {
-				payload.guest = true;
-			}
 
 			// Timeout 15 detik agar UI tidak freeze jika server GAS lambat
 			const controller = new AbortController();
@@ -168,26 +164,6 @@
 			} else {
 				Swal.fire({ icon: 'error', title: 'Gagal', text: res.message || 'Username atau Password salah!' });
 			}
-        }
-
-        function loginGuest() {
-            Swal.fire({
-                title: 'Masuk Sebagai Tamu?',
-                text: "Anda hanya memiliki akses untuk melihat Rekap Absen.",
-                icon: 'question',
-                showCancelButton: true,
-                confirmButtonColor: 'var(--primary)',
-                cancelButtonColor: '#d33',
-                confirmButtonText: 'Ya, Lanjutkan'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    Swal.fire({ icon: 'success', title: 'Berhasil', showConfirmButton: false, timer: 1000 }).then(() => {
-                        const guestUser = { nama_petugas: "Tamu", Role: "Tamu" };
-                        userAktif = guestUser;
-                        masukAplikasi(guestUser);
-                    });
-                }
-            })
         }
 
         function logout() {

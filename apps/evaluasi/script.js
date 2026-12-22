@@ -3,8 +3,6 @@
 
         let currentToken = "";
         let currentPernyataan = [];
-        let chartInstanceBar = null;
-        let chartInstancePie = null;
         let dataLayananLengkap = [];
         let daftarLayananForm = []; // daftar layanan (termasuk Komponen) untuk form evaluasi pengguna
         let globalDataSiswa = [];
@@ -33,6 +31,13 @@
                 labelRes = "Responden";
 
                 let dataFilter = allAdminTableData.filter(r => String(r.ID_Layanan) === String(idLay) && r.Tipe_Evaluasi === tipe);
+                const pilih = document.getElementById('printSelectTopik'), lama = pilih.value;
+                const seLayanan = allAdminTableData.filter(r => String(r.ID_Layanan) === String(idLay)); // Proses & Hasil
+                const daftar = [...new Set(seLayanan.map(r => r.Topik).filter(Boolean))];
+                pilih.innerHTML = '<option value="">Semua Topik</option>' + daftar.map(t => { const n = j => seLayanan.filter(r => r.Topik === t && r.Tipe_Evaluasi === j).length; return `<option value="${amankan(t)}">${amankan(t)} (Proses ${n('Proses')}, Hasil ${n('Hasil')})</option>`; }).join('');
+                const topik = pilih.value = daftar.includes(lama) ? lama : '';
+                if (topik) dataFilter = dataFilter.filter(r => r.Topik === topik);
+                const kunci = topik ? `${idLay}::${topik}` : idLay;
                 let totalSkorAll = dataFilter.reduce((a,b) => a + (parseInt(b.Total_Skor)/10), 0);
                 let avgSkor = dataFilter.length === 0 ? 0 : (totalSkorAll / dataFilter.length).toFixed(2);
                 
@@ -40,7 +45,7 @@
                 document.getElementById('infoSkor').innerText = avgSkor;
                 document.getElementById('infoPredikat').innerText = getKetSkor(avgSkor);
 
-                let catatan = dataSemuaCatatan.find(c => String(c.ID_Layanan) === String(idLay) && c.Tipe_Evaluasi === tipe);
+                let catatan = dataSemuaCatatan.find(c => String(c.ID_Layanan) === String(kunci) && c.Tipe_Evaluasi === tipe);
                 txtAnalisis.value = catatan ? (catatan.Teks_Analisis || "") : "";
                 txtTindak.value = catatan ? (catatan.Teks_Tindak_Lanjut || "") : "";
             } else {
@@ -92,7 +97,7 @@
         const hideLoader = () => document.getElementById('loader').style.display = 'none';
         const switchSection = (id) => {
             document.querySelectorAll('.page-section').forEach(s => s.classList.remove('active'));
-            setTimeout(() => { document.getElementById(id).classList.add('active'); document.getElementById('globalHeader').style.display = (id === 'section-dashboard') ? 'none' : 'block'; }, 50);
+            setTimeout(() => { document.getElementById(id).classList.add('active'); document.getElementById('globalHeader').style.display = ['section-dashboard', 'section-riwayat', 'section-modul-efektif', 'section-kelola-token'].includes(id) ? 'none' : 'block'; }, 50);
         };
 
         // KONVERSI GAMBAR KE BASE64 UNTUK JSPDF
@@ -175,6 +180,8 @@
                     currentAdminName = match["Nama Guru BK"] || "Guru BK";
                     currentAdminNIP = match["NIP"] || "-";
                     currentAdminKelamin = match["Jenis Kelamin"] || "-";
+                    const jam = new Date().getHours();
+                    document.getElementById('sapaanGuru').textContent = `Selamat ${jam < 11 ? 'pagi' : jam < 15 ? 'siang' : jam < 18 ? 'sore' : 'malam'}, ${currentAdminName}`;
                     
                     // CEK SUPERADMIN: Jika username-nya superadmin, beri hak akses penuh
                     let usr = String(match.Username).toLowerCase().trim();
@@ -245,6 +252,9 @@
                 let groupRole = {};
                 isian.forEach(row => { groupRole[row.Role] = (groupRole[row.Role] || 0) + 1; });
                 renderCharts(labelsLayanan, dataSkorAvg, Object.keys(groupRole), Object.values(groupRole));
+                renderChartTopik(isian);
+                renderChartTren(isian);
+                renderChartPredikat(isian);
 
                 let filterLay = document.getElementById('filterLayanan');
                 filterLay.innerHTML = '<option value="">Semua Layanan</option>';
@@ -257,6 +267,7 @@
 
         function filterTable() {
             let valLay = document.getElementById('filterLayanan').value;
+            const cari = document.getElementById('cariNama').value.trim().toLowerCase();
             let valRole = document.getElementById('filterRole').value;
             let valStart = document.getElementById('filterTglAwal').value;
             let valEnd = document.getElementById('filterTglAkhir').value;
@@ -270,7 +281,7 @@
                     if(valStart) { let sDate = new Date(valStart); sDate.setHours(0,0,0,0); if(rowDate < sDate) matchDate = false; }
                     if(valEnd) { let eDate = new Date(valEnd); eDate.setHours(0,0,0,0); if(rowDate > eDate) matchDate = false; }
                 }
-                return matchLay && matchRole && matchDate;
+                return matchLay && matchRole && matchDate && String(row.Nama_Evaluator).toLowerCase().includes(cari);
             });
             idTerpilih.clear(); currentPage = 1; renderTable();
         }
@@ -392,24 +403,107 @@
         function prevPage() { if (currentPage > 1) { currentPage--; renderTable(); } }
         function nextPage() { let totalPages = Math.ceil(adminTableData.length / rowsPerPage); if (currentPage < totalPages) { currentPage++; renderTable(); } }
 
-        function renderCharts(barLabels, barData, pieLabels, pieData) {
-            if(chartInstanceBar) chartInstanceBar.destroy();
-            if(chartInstancePie) chartInstancePie.destroy();
-            const ctxBar = document.getElementById('barChart').getContext('2d');
-            let gradBar = ctxBar.createLinearGradient(0, 0, 0, 300);
-            gradBar.addColorStop(0, 'rgba(251, 191, 36, 0.9)'); gradBar.addColorStop(1, 'rgba(217, 119, 6, 0.2)');  
+        // ---------- GRAFIK BERANDA ----------
+        const chartDasbor = {};
+        const WARNA_TEKS = '#475569', WARNA_GARIS = '#eef2f7';
+        const PREDIKAT = [['Sangat Baik', '#059669'], ['Baik', '#1d4ed8'], ['Perlu Peningkatan', '#d97706']];
+        const nilaiRow = r => parseInt(r.Total_Skor) / 10; // sama dengan perhitungan kartu statistik
+        const rataRata = d => d.length ? +(d.reduce((s, r) => s + nilaiRow(r), 0) / d.length).toFixed(2) : null;
 
-            chartInstanceBar = new Chart(ctxBar, {
+        function buatChart(id, config) {
+            if (chartDasbor[id]) chartDasbor[id].destroy();
+            chartDasbor[id] = new Chart(document.getElementById(id), config);
+        }
+
+        // Judul panjang dipecah per kata menjadi beberapa baris, tidak dipotong
+        function pecahLabel(teks) {
+            const lebar = window.innerWidth < 640 ? 16 : 30;
+            return String(teks).match(new RegExp(`\\S.{0,${lebar - 1}}(?=\\s|$)|\\S{${lebar}}`, 'g')) || [String(teks)];
+        }
+        const tinggiBatang = (labels, perBaris) => Math.max(220, labels.reduce((s, b) => s + Math.max(perBaris, b.length * 16 + 20), 60)) + 'px';
+
+        // Angka skor di ujung batang, supaya terbaca tanpa harus disentuh
+        const angkaDiUjung = {
+            id: 'angkaDiUjung',
+            afterDatasetsDraw(chart) {
+                const { ctx } = chart;
+                ctx.save();
+                ctx.fillStyle = '#0f172a'; ctx.font = '600 11px sans-serif'; ctx.textBaseline = 'middle';
+                chart.data.datasets.forEach((ds, i) => {
+                    if (!chart.isDatasetVisible(i)) return;
+                    chart.getDatasetMeta(i).data.forEach((el, j) => {
+                        if (ds.data[j] != null) ctx.fillText(Number(ds.data[j]).toFixed(2), el.x + 6, el.y);
+                    });
+                });
+                ctx.restore();
+            }
+        };
+
+        const opsiBatang = (legenda, judulTooltip) => ({
+            indexAxis: 'y', responsive: true, maintainAspectRatio: false, layout: { padding: { right: 36 } },
+            plugins: { legend: legenda, tooltip: { callbacks: { title: c => judulTooltip[c[0].dataIndex] } } },
+            scales: { x: { min: 0, max: 5, grid: { color: WARNA_GARIS }, ticks: { color: WARNA_TEKS } },
+                      y: { grid: { display: false }, ticks: { autoSkip: false, color: WARNA_TEKS } } }
+        });
+
+        function renderCharts(barLabels, barData, pieLabels, pieData) {
+            // 1. Kinerja layanan: diurutkan dari skor tertinggi, warna mengikuti predikat
+            const urut = barLabels.map((n, i) => [n, +barData[i]]).sort((a, b) => b[1] - a[1]);
+            const label = urut.map(u => pecahLabel(u[0]));
+            document.getElementById('wadahBar').style.height = tinggiBatang(label, 42);
+            buatChart('barChart', {
                 type: 'bar',
-                data: { labels: barLabels.length>0?barLabels:['Belum Ada Data'], datasets: [{ label: 'Rata-rata Skor', data: barData.length>0?barData:[0], backgroundColor: gradBar, borderColor: '#fbbf24', borderWidth: 1, borderRadius: 8 }] },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { min: 0, max: 5, grid: { color: 'rgba(255,255,255,0.05)' } }, x: { grid: { display: false } } } }
+                data: { labels: label, datasets: [{ label: 'Rata-rata skor', data: urut.map(u => u[1]), borderRadius: 6, maxBarThickness: 20,
+                    backgroundColor: urut.map(u => PREDIKAT.find(p => p[0] === getKetSkor(u[1]))[1]) }] },
+                options: opsiBatang({ display: false }, urut.map(u => u[0])),
+                plugins: [angkaDiUjung]
             });
 
-            const ctxPie = document.getElementById('pieChart').getContext('2d');
-            chartInstancePie = new Chart(ctxPie, {
+            // 2. Partisipasi peran: jumlah tiap peran tertulis di legenda
+            buatChart('pieChart', {
                 type: 'doughnut',
-                data: { labels: pieLabels.length>0?pieLabels:['Belum Ada Data'], datasets: [{ data: pieData.length>0?pieData:[1], backgroundColor: ['#fbbf24', '#3b82f6', '#10b981', '#a855f7', '#f43f5e'], borderWidth: 3, borderColor: '#1e293b', hoverOffset: 6 }] },
-                options: { responsive: true, maintainAspectRatio: false, cutout: '70%', plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', padding: 20 } } } }
+                data: { labels: pieLabels.map((p, i) => `${p} (${pieData[i]})`), datasets: [{ data: pieData, backgroundColor: ['#1d4ed8', '#f59e0b', '#10b981', '#8b5cf6', '#ef4444'], borderWidth: 3, borderColor: '#fff' }] },
+                options: { responsive: true, maintainAspectRatio: false, cutout: '65%', plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, color: WARNA_TEKS } } } }
+            });
+        }
+
+        function renderChartTren(isian) {
+            const kunci = r => { const d = new Date(r.Timestamp); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+            const bulan = [...new Set(isian.filter(r => !isNaN(new Date(r.Timestamp))).map(kunci))].sort().slice(-12);
+            const label = bulan.map(b => new Date(b + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'short', year: '2-digit' }));
+            buatChart('trenChart', {
+                type: 'line',
+                data: { labels: label, datasets: [['Proses', '#1d4ed8', 'circle'], ['Hasil', '#059669', 'rectRot']].map(([tipe, warna, bentuk]) => ({
+                    label: tipe, borderColor: warna, backgroundColor: warna, pointStyle: bentuk, pointRadius: 5, borderWidth: 2.5, tension: .3, spanGaps: true,
+                    data: bulan.map(b => rataRata(isian.filter(r => r.Tipe_Evaluasi === tipe && kunci(r) === b))) })) },
+                options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+                    plugins: { legend: { position: 'top', align: 'end', labels: { usePointStyle: true, color: WARNA_TEKS } } },
+                    scales: { y: { min: 0, max: 5, grid: { color: WARNA_GARIS }, ticks: { color: WARNA_TEKS } }, x: { offset: true, grid: { display: false }, ticks: { color: WARNA_TEKS } } } }
+            });
+        }
+
+        function renderChartPredikat(isian) {
+            const jumlah = PREDIKAT.map(([nama]) => isian.filter(r => getKetSkor(nilaiRow(r)) === nama).length);
+            const persen = j => isian.length ? Math.round(j / isian.length * 100) : 0;
+            document.getElementById('daftarPredikat').innerHTML = PREDIKAT.map(([nama, warna], i) => `
+                <div>
+                    <div class="flex justify-between text-sm mb-1.5"><span class="font-semibold text-slate-700">${nama}</span><span class="text-slate-500">${jumlah[i]} isian · ${persen(jumlah[i])}%</span></div>
+                    <div class="h-2.5 rounded-full bg-slate-100 overflow-hidden"><div style="width:${persen(jumlah[i])}%;height:100%;background:${warna}"></div></div>
+                </div>`).join('');
+        }
+
+        function renderChartTopik(isian) {
+            const topik = [...new Set(isian.map(r => r.Topik).filter(Boolean))];
+            const label = topik.map(pecahLabel);
+            document.getElementById('kosongTopik').hidden = topik.length > 0;
+            document.getElementById('wadahTopik').style.height = topik.length ? tinggiBatang(label, 56) : '0px';
+            buatChart('topikChart', {
+                type: 'bar',
+                data: { labels: label,
+                    datasets: [['Proses', '#1d4ed8'], ['Hasil', '#059669']].map(([tipe, warna]) => ({ label: tipe, borderRadius: 5, maxBarThickness: 18, backgroundColor: warna,
+                        data: topik.map(t => rataRata(isian.filter(r => r.Topik === t && r.Tipe_Evaluasi === tipe))) })) },
+                options: opsiBatang({ position: 'top', align: 'end', labels: { color: WARNA_TEKS } }, topik),
+                plugins: [angkaDiUjung]
             });
         }
 
@@ -419,6 +513,8 @@
         function openPrintSettings(tipeLap) {
             document.getElementById('printAreaLayanan').classList.add('hidden');
             document.getElementById('printAreaUser').classList.add('hidden');
+            document.getElementById('printAreaGlobal').classList.add('hidden');
+            document.getElementById('areaCatatanTambahan').classList.add('hidden');
             
             if(tipeLap === 'layanan') {
                 document.getElementById('printModalTitle').innerText = "Cetak Berdasarkan Layanan";
@@ -438,8 +534,20 @@
                 document.getElementById('printAreaUser').classList.remove('hidden');
                 document.getElementById('btnEksekusiCetak').setAttribute('onclick', "generatePDF('user')");
             }
+            else if(tipeLap === 'global') {
+                document.getElementById('printModalTitle').innerText = "Cetak Rekap Global";
+                const kartu = (judul, nilai) => `<div class="bg-slate-100 rounded-xl border border-slate-200 p-3"><span class="text-xs text-slate-600 block">${judul}</span><b class="text-xl text-slate-800">${nilai}</b></div>`;
+                const rata = d => rataRata(d)?.toFixed(2) ?? '-';
+                document.getElementById('ringkasanGlobal').innerHTML =
+                    kartu('Total isian', allAdminTableData.length) +
+                    kartu('Rata-rata Proses', rata(allAdminTableData.filter(r => r.Tipe_Evaluasi === 'Proses'))) +
+                    kartu('Rata-rata Hasil', rata(allAdminTableData.filter(r => r.Tipe_Evaluasi === 'Hasil'))) +
+                    kartu('Rata-rata Gabungan', rata(allAdminTableData));
+                document.getElementById('printAreaGlobal').classList.remove('hidden');
+                document.getElementById('btnEksekusiCetak').setAttribute('onclick', "generatePDF('global')");
+            }
 			// Beri sedikit jeda agar dropdown terisi dulu, lalu panggil datanya
-                setTimeout(() => ambilCatatanAktif(), 100);
+                if (tipeLap !== 'global') setTimeout(() => ambilCatatanAktif(), 100);
             document.getElementById('printSetupModal').classList.remove('hidden');
         }
 
@@ -512,7 +620,10 @@
                         doc.text(judul, 105, y, {align: 'center'}); y+=6;
                         doc.text(`${namaLay.toUpperCase()}`, 105, y, {align: 'center'}); y+=8;
                         
-                        dataFilter = allAdminTableData.filter(r => String(r.ID_Layanan) === String(idLay) && r.Tipe_Evaluasi === tipeLay);
+                        const topik = document.getElementById('printSelectTopik').value;
+                        const kunci = topik ? `${idLay}::${topik}` : idLay;
+                        dataFilter = allAdminTableData.filter(r => String(r.ID_Layanan) === String(idLay) && r.Tipe_Evaluasi === tipeLay && (!topik || r.Topik === topik));
+                        if (topik) { const baris = doc.splitTextToSize(`Topik: ${topik}`, 180); doc.text(baris, 105, y, {align: 'center'}); y += baris.length * 6 + 2; }
                         let totalSkorAll = dataFilter.reduce((a,b)=>a+(parseInt(b.Total_Skor)/10), 0);
                         let avgSkor = dataFilter.length === 0 ? 0 : (totalSkorAll / dataFilter.length).toFixed(2);
                         let kategori = getKetSkor(avgSkor);
@@ -521,10 +632,10 @@
                         teksTindakLanjut = document.getElementById('inputCatatanTindakLanjut').value.trim() || "-";
 
                         try {
-                            fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: "simpanCatatan", idLayanan: idLay, tipeEvaluasi: tipeLay, teksAnalisis: teksAnalisis, teksTindakLanjut: teksTindakLanjut }) });
-                            let idx = dataSemuaCatatan.findIndex(c => String(c.ID_Layanan) === String(idLay) && c.Tipe_Evaluasi === tipeLay);
+                            fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: "simpanCatatan", idLayanan: kunci, tipeEvaluasi: tipeLay, teksAnalisis: teksAnalisis, teksTindakLanjut: teksTindakLanjut }) });
+                            let idx = dataSemuaCatatan.findIndex(c => String(c.ID_Layanan) === String(kunci) && c.Tipe_Evaluasi === tipeLay);
                             if(idx !== -1) { dataSemuaCatatan[idx].Teks_Analisis = teksAnalisis; dataSemuaCatatan[idx].Teks_Tindak_Lanjut = teksTindakLanjut; } 
-                            else { dataSemuaCatatan.push({ID_Layanan: idLay, Tipe_Evaluasi: tipeLay, Teks_Analisis: teksAnalisis, Teks_Tindak_Lanjut: teksTindakLanjut}); }
+                            else { dataSemuaCatatan.push({ID_Layanan: kunci, Tipe_Evaluasi: tipeLay, Teks_Analisis: teksAnalisis, Teks_Tindak_Lanjut: teksTindakLanjut}); }
                         } catch (err) {}
 
                         let judulAnalisis = tipeLay === "Proses" ? "A. Hasil Analisis Pelaksanaan (Proses)" : "A. Hasil Analisis Dampak (Hasil)";
@@ -645,23 +756,23 @@
                     let tableBody = [];
 
                     if(jenis === 'layanan') {
-                        tableHead = [['No', 'Waktu Pengisian', 'Nama Responden', 'Peran', 'Total Skor']];
-                        tableBody = dataFilter.map((r, i) => [ i+1, new Date(r.Timestamp).toLocaleDateString('id-ID'), r.Nama_Evaluator.split('|')[0], r.Role, r.Total_Skor ]);
+                        tableHead = [['No', 'Waktu Pengisian', 'Nama Responden', 'Peran', 'Total Skor', 'Topik']];
+                        tableBody = dataFilter.map((r, i) => [ i+1, new Date(r.Timestamp).toLocaleDateString('id-ID'), r.Nama_Evaluator.split('|')[0], r.Role, r.Total_Skor, r.Topik || '-' ]);
                     } 
                     else if(jenis === 'user') {
-                        tableHead = [['No', 'Waktu Pengisian', 'Layanan BK', 'Nama Guru BK', 'Tipe Evaluasi', 'Total Skor']];
+                        tableHead = [['No', 'Waktu Pengisian', 'Layanan BK', 'Nama Guru BK', 'Tipe Evaluasi', 'Total Skor', 'Topik', 'Saran']];
                         tableBody = dataFilter.map((r, i) => {
                             let namaLay = dataLayananLengkap.find(l => String(l.ID_Layanan) === String(r.ID_Layanan))?.Nama_Layanan || r.ID_Layanan;
                             let namaGuruTarget = r.Target_Guru_BK || "-";
-                            return [ i+1, new Date(r.Timestamp).toLocaleDateString('id-ID'), namaLay, namaGuruTarget, r.Tipe_Evaluasi, r.Total_Skor ];
+                            return [ i+1, new Date(r.Timestamp).toLocaleDateString('id-ID'), namaLay, namaGuruTarget, r.Tipe_Evaluasi, r.Total_Skor, r.Topik || '-', r.Saran || '-' ];
                         });
                     }
                     else if(jenis === 'global') {
-                        tableHead = [['No', 'Waktu Pengisian', 'Nama Responden', 'Layanan BK', 'Tipe', 'Skor']];
+                        tableHead = [['No', 'Waktu Pengisian', 'Nama Responden', 'Layanan BK', 'Tipe', 'Skor', 'Topik']];
                         tableBody = dataFilter.map((r, i) => {
                             let namaLay = dataLayananLengkap.find(l => String(l.ID_Layanan) === String(r.ID_Layanan))?.Nama_Layanan || r.ID_Layanan;
                             let namaFullDenganPeran = `${r.Nama_Evaluator.split('|')[0].trim()} (${r.Role})`;
-                            return [ i+1, new Date(r.Timestamp).toLocaleDateString('id-ID'), namaFullDenganPeran, namaLay, r.Tipe_Evaluasi, r.Total_Skor ];
+                            return [ i+1, new Date(r.Timestamp).toLocaleDateString('id-ID'), namaFullDenganPeran, namaLay, r.Tipe_Evaluasi, r.Total_Skor, r.Topik || '-' ];
                         });
                     }
 
@@ -768,7 +879,10 @@
                 if (result.valid) {
                     currentToken = code;
                     sessionStorage.setItem("token_evaluasi-bk-api", code);
-                    await fetchDaftarLayananForm(); 
+                    await fetchDaftarLayananForm();
+                    const peran = { Siswa: ['Siswa', 'Orang Tua'], Guru: ['Guru'], Umum: ['Kepala Sekolah', 'Pengawas'] }[result.data.Jenis];
+                    for (const o of document.getElementById('roleSelect').options) o.hidden = o.disabled = !!o.value && !peran.includes(o.value);
+                    document.getElementById('infoTopik').textContent = 'Topik yang dinilai: ' + result.data.Topik;
                     hideLoader();
                     switchSection('section-evaluasi');
                 } else {
@@ -1025,18 +1139,20 @@
 
             // 2. Munculkan Popup Input Interaktif dengan SweetAlert
             const { value: formValues, isConfirmed } = await Swal.fire({
-                background: '#1e293b',
-                color: '#fff',
-                title: '<span class="text-amber-600 text-lg">Catatan Rapor Sesi</span>',
+                background: '#fff',
+                color: '#0f172a',
+                width: 'min(720px, 95vw)',
+                customClass: { popup: 'popup-rapor' },
+                title: '<span class="text-slate-800 text-xl">Catatan Rapor Sesi</span>',
                 html: `
                     <div class="text-left mb-4">
-                        <p class="text-xs font-bold uppercase mb-2" style="color:#fbbf24">📊 Ringkasan Data Otomatis</p>
+                        <p class="text-xs font-bold uppercase mb-2" style="color:#1d4ed8">📊 Ringkasan Data Otomatis</p>
                         <div class="bg-slate-100 text-slate-800 p-3 rounded-xl flex justify-between text-sm">
                             <div><span class="text-xs block">Total Skor</span><b>${skorSesi}</b></div>
                             <div><span class="text-xs block">Rata-rata</span><b>${rataSesi}</b></div>
                             <div class="text-right"><span class="text-xs block">Predikat</span><b>${predikatSesi}</b></div>
                         </div>
-                        <p class="text-xs mt-2" style="color:#cbd5e1">Berdasarkan isian kuesioner pada sesi ini, diperoleh total skor ${skorSesi} dengan rata-rata ${rataSesi} (${predikatSesi}).</p>
+                        <p class="text-xs mt-2" style="color:#475569">Berdasarkan isian kuesioner pada sesi ini, diperoleh total skor ${skorSesi} dengan rata-rata ${rataSesi} (${predikatSesi}).</p>
                     </div>
                     <div class="text-left mb-4">
                         <label class="text-xs font-bold text-slate-600 uppercase">📝 Analisis Spesifik Guru BK</label>
@@ -1050,8 +1166,8 @@
                 showCancelButton: true,
                 confirmButtonText: 'Simpan & Cetak PDF',
                 cancelButtonText: 'Batal',
-                confirmButtonColor: '#fbbf24',
-                cancelButtonColor: '#ef4444',
+                confirmButtonColor: '#1d4ed8',
+                cancelButtonColor: '#64748b',
                 preConfirm: () => {
                     return {
                         analisis: document.getElementById('swalAnalisis').value.trim() || "-",
@@ -1146,6 +1262,9 @@
                     bodyIdentitas.push(["Keterangan", idArr.slice(1).join(' | ') || "-", "Layanan BK", `${namaLay} (${rowData.Tipe_Evaluasi})`]);
                     bodyIdentitas.push(["Peran", role, "Nama Guru BK", targetGuru]);
                 }
+
+                bodyIdentitas.push(["Topik", { content: rowData.Topik || "-", colSpan: 3 }]);
+                bodyIdentitas.push(["Saran", { content: rowData.Saran || "-", colSpan: 3 }]);
 
                 doc.autoTable({
                     startY: y,
@@ -1385,7 +1504,7 @@
                         <td class="p-3"><span class="px-2 py-1 rounded text-xs font-bold ${row.Semester === 'Ganjil' ? 'bg-blue-900/50 text-blue-300 border border-blue-700' : 'bg-emerald-900/50 text-emerald-300 border border-emerald-700'}">${row.Semester}</span></td>
                         <td class="p-3 text-xs">${tglMulai}</td>
                         <td class="p-3 text-xs">${tglSelesai}</td>
-                        <td class="p-3 font-semibold">${row.Jenis_Kegiatan}</td>
+                        <td class="p-3 font-semibold">${amankan(row.Jenis_Kegiatan)}</td>
                         <td class="p-3 text-center whitespace-nowrap">
                             <button onclick="editKalender('${row.ID_Kegiatan}')" class="outline-btn px-3 py-1.5 rounded-lg text-xs font-bold mr-2">✏️ Ubah</button>
                             <button onclick="hapusKalender('${row.ID_Kegiatan}')" class="outline-btn hover:border-red-500 hover:text-red-600 px-3 py-1.5 rounded-lg text-xs font-bold">🗑️ Hapus</button>
@@ -2357,8 +2476,8 @@
                     const aktif = String(row.Status).trim().toUpperCase() === 'AKTIF';
                     return `
                     <tr class="border-b border-slate-100">
-                        <td class="p-3 font-extrabold text-amber-600 tracking-wider">${row.Token}</td>
-                        <td class="p-3">${row.Keterangan || '-'}</td>
+                        <td class="p-3 whitespace-nowrap"><span class="font-extrabold text-slate-800 tracking-widest mr-2">${row.Token}</span><button onclick="salinToken('${row.Token}', this)" class="outline-btn px-2 py-1 rounded-lg text-xs font-bold">Salin</button></td>
+                        <td class="p-3"><div><b class="block">${amankan(row.Topik || '-')}</b><span class="block text-xs text-slate-500">${amankan(row.Jenis || 'Lama')}${row.Keterangan ? ' · ' + amankan(row.Keterangan) : ''}${row.Sampai ? ' · s.d. ' + amankan(row.Sampai) : ''}</span></div></td>
                         <td class="p-3 text-center">
                             <button onclick="toggleStatusToken('${row.Token}', '${aktif ? 'Nonaktif' : 'Aktif'}')" class="px-3 py-1 rounded-lg text-xs font-bold ${aktif ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">${aktif ? '✅ Aktif' : '⛔ Nonaktif'}</button>
                         </td>
@@ -2372,18 +2491,24 @@
             }
         }
 
+        async function salinToken(token, tombol) {
+            try { await navigator.clipboard.writeText(token); tombol.textContent = 'Tersalin ✓'; }
+            catch (e) { tombol.textContent = 'Gagal salin'; }
+            setTimeout(() => tombol.textContent = 'Salin', 1500);
+        }
+
         async function tambahTokenBaru() {
-            const kode = document.getElementById('tokenBaruKode').value.trim();
+            const [jenis, topik, berlakuSampai] = ['Jenis', 'Topik', 'Sampai'].map(k => document.getElementById('tokenBaru' + k).value.trim());
             const keterangan = document.getElementById('tokenBaruKeterangan').value.trim();
 
             showLoader("Membuat token...");
             try {
-                let res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: "simpanToken", aksi: "tambah", token: kode, keterangan }) });
+                let res = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: "simpanToken", aksi: "tambah", jenis, topik, berlakuSampai, keterangan }) });
                 let result = await res.json();
                 hideLoader();
                 if (result.status === 'success') {
                     Swal.fire({ icon: 'success', title: 'Token dibuat', text: `Kode token: ${result.token}`, timer: 2000, showConfirmButton: false });
-                    document.getElementById('tokenBaruKode').value = '';
+                    document.getElementById('tokenBaruTopik').value = '';
                     document.getElementById('tokenBaruKeterangan').value = '';
                     muatDaftarToken();
                 } else {
@@ -2429,3 +2554,16 @@
                 Swal.fire({ icon: 'error', title: 'Gagal', text: 'Tidak bisa terhubung ke server.' });
             }
         }
+        // Modul Efektif: nama kolom ditempel ke tiap sel, dipakai tampilan kartu di HP
+        document.querySelectorAll('#section-modul-efektif table, #section-kelola-token table').forEach(tabel => {
+            const judul = [...tabel.querySelectorAll('thead th')].map(th => th.textContent.trim());
+            const tandai = () => tabel.querySelectorAll('tbody tr, tfoot tr').forEach(tr => {
+                let kolom = 0;
+                [...tr.cells].forEach(td => {
+                    if (td.colSpan === 1) td.dataset.label = judul[kolom] || '';
+                    kolom += td.colSpan;
+                });
+            });
+            new MutationObserver(tandai).observe(tabel, { childList: true, subtree: true });
+            tandai();
+        });

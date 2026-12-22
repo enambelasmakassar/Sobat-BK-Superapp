@@ -11,7 +11,13 @@
  * ========================================================================== */
 (function () {
   "use strict";
-  if (window.parent === window) return;               // hanya mode tertanam
+  var APP_GURU = ["siap-bk", "pintar-bk", "aksara"];    // aplikasi khusus guru
+  var tag = document.currentScript;
+  if (window.parent === window) {
+    // Dibuka sendiri: aplikasi khusus guru dialihkan ke Super App. Aplikasi yang juga dipakai siswa tetap terbuka.
+    if (tag && APP_GURU.indexOf(tag.getAttribute("data-app")) !== -1) location.replace("../../guru.html");
+    return;
+  }
 
   var script = document.currentScript;
   var APP = script && script.getAttribute("data-app");

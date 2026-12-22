@@ -2403,6 +2403,8 @@ async function submitPengaturanSekolah() {
                         <td>${roleBadge}</td>
                         <td class="text-center admin-only ${isAdmin() ? '' : 'd-none'}">
                             <button class="btn btn-sm btn-light text-primary border" title="Reset Password" onclick="resetBkPasswordRow(${g.id}, '${(g.nama_guru || '').replace(/'/g, "\\'")}')"><i class="fas fa-key"></i></button>
+                            <button class="btn btn-sm btn-light text-success border" title="${g.role === 'ADMIN' ? 'Jadikan Guru' : 'Jadikan Admin'}" onclick="ubahRoleGuruRow(${g.id})"><i class="fas fa-user-shield"></i></button>
+                            <button class="btn btn-sm btn-light text-warning border" title="Reset PIN" onclick="resetPinGuruRow(${g.id})"><i class="fas fa-unlock"></i></button>
                             <button class="btn btn-sm btn-light text-danger border" title="Hapus" onclick="deleteBkAccountRow(${g.id})"><i class="fas fa-trash"></i></button>
                         </td>
                     </tr>`;
@@ -2446,6 +2448,34 @@ async function submitPengaturanSekolah() {
                 if (!result.isConfirmed) return;
                 const res = await postData('delete_bk_account', { id });
                 if (res && res.status === 'success') { Toast.fire({ icon: 'success', title: 'Akun dihapus' }); loadBkAccounts(); }
+                else if (res) Swal.fire('Gagal', res.message || 'Terjadi kesalahan', 'error');
+            });
+        }
+
+        function ubahRoleGuruRow(id) {
+            const g = allBkAccounts.find(x => x.id === id);
+            if (!g) return;
+            const role = g.role === 'ADMIN' ? 'GURU' : 'ADMIN';
+            Swal.fire({
+                title: 'Ubah Status?', text: `${g.nama_guru || g.username} akan dijadikan ${role === 'ADMIN' ? 'Admin' : 'Guru'}.`,
+                icon: 'question', showCancelButton: true, confirmButtonText: 'Ya, Ubah'
+            }).then(async (result) => {
+                if (!result.isConfirmed) return;
+                const res = await postData('set_role_guru', { id, role });
+                if (res && res.status === 'success') { Toast.fire({ icon: 'success', title: 'Status diubah' }); loadBkAccounts(); }
+                else if (res) Swal.fire('Gagal', res.message || 'Terjadi kesalahan', 'error');
+            });
+        }
+
+        function resetPinGuruRow(id) {
+            const g = allBkAccounts.find(x => x.id === id);
+            Swal.fire({
+                title: 'Reset PIN?', text: `${g ? g.nama_guru || g.username : 'Guru'} akan keluar dan diminta membuat PIN baru saat login.`,
+                icon: 'warning', showCancelButton: true, confirmButtonText: 'Ya, Reset PIN'
+            }).then(async (result) => {
+                if (!result.isConfirmed) return;
+                const res = await postData('reset_pin_guru', { id });
+                if (res && res.status === 'success') Toast.fire({ icon: 'success', title: 'PIN direset' });
                 else if (res) Swal.fire('Gagal', res.message || 'Terjadi kesalahan', 'error');
             });
         }
