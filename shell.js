@@ -10,6 +10,8 @@
   var APPS = [
     { slug: "biodata",   group: "Data Induk",              name: "Ruang Data Sekolah", sub: "SOBAT BK",
       desc: "Satu ruang terpadu untuk data siswa, layanan, dan administrasi Bimbingan & Konseling.", c: ["#2563eb", "#1e3a8a"] },
+    { slug: "titip-bk",  group: "Layanan BK",              name: "TITIP BK",       sub: "Barang Sitaan BK",
+      desc: "Pencatatan barang sitaan siswa: foto, status, serah terima, dan berita acara.", c: ["#0d9488", "#115e59"] },
     { slug: "agenda",    group: "Layanan BK",              name: "Agenda Guru BK", sub: "Jadwal & Pengingat",
       desc: "Buku agenda digital: jadwal layanan, catatan kecil, dan booking siswa.", c: ["#f97316", "#c2410c"] },
     { slug: "siap-bk",   group: "Layanan BK",              name: "SIAP BK",        sub: "Administrasi & Pelayanan BK",
@@ -36,6 +38,7 @@
   var ICONS = {
     "":          '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
     "biodata":   '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+    "titip-bk":  '<path d="M3 8l9-5 9 5v9l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v9"/>',
     "agenda":    '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
     "siap-bk":   '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 13l2.5 2.5 4.5-5"/>',
     "pintar-bk": '<path d="M9 18h6M10 22h4"/><path d="M8.5 14.5A6.5 6.5 0 1 1 15.5 14.5c-.8.7-1 1.5-1 3.5h-5c0-2-.2-2.8-1-3.5z"/>',
