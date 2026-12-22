@@ -88,6 +88,116 @@
     return '<svg viewBox="0 0 48 50" aria-hidden="true">' + I + "</svg>";
   }
 
+  /* ---------------------------------------------------------------- profil pembuat */
+  function tombolPembuat() {
+    var P = { orang: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>', kartu: '<path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>', toga: '<path d="M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5"/>', versi: '<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>' };
+    var ik = function (k) { return '<span class="ikp" aria-hidden="true"><svg viewBox="0 0 24 24">' + P[k] + "</svg></span>"; };
+    var lama = document.getElementById("dlg-pembuat");
+    if (!lama) {
+      var st = document.createElement("style");
+      st.textContent = [
+        ".btn-pembuat{display:inline-flex;align-items:center;gap:8px;margin:10px 0 0 10px;padding:8px 14px;border:0;border-radius:12px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;color:#1c1503;background:linear-gradient(#fbe7ad,#d3a13a);box-shadow:inset 0 1px 0 #fff8,0 4px 0 #8a6116,0 8px 12px -4px #0007}",
+        ".btn-pembuat:active{transform:translateY(3px);box-shadow:0 1px 0 #8a6116}",
+        ".ikp{display:inline-grid;place-items:center;flex:none;width:30px;height:30px;margin-right:9px;vertical-align:middle;border-radius:9px;background:linear-gradient(145deg,#3b5f96,#0b1b3a);box-shadow:inset 0 1px 0 #fff6,0 3px 0 #b7831f}",
+        ".ikp svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}",
+        ".btn-pembuat .ikp{width:24px;height:24px;margin:0}.btn-pembuat .ikp svg{width:15px;height:15px}",
+        "#dlg-pembuat header .ikp{width:56px;height:56px;border-radius:17px;margin:0 0 12px}#dlg-pembuat header .ikp svg{width:30px;height:30px}",
+        "#dlg-pembuat{width:min(520px,94vw);max-height:88vh;padding:0;border:0;border-radius:22px;background:#f1f4f9;color:#0b1b3a;box-shadow:0 8px 0 #b7831f,0 34px 70px rgba(11,27,58,.55);overscroll-behavior:contain}",
+        "#dlg-pembuat::backdrop{background:rgba(11,27,58,.45);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);touch-action:none}",
+        "html:has(#dlg-pembuat[open]),html:has(#dlg-pembuat[open]) body{overflow:hidden}",
+        "#dlg-pembuat header{background:linear-gradient(#21427c,#0b1b3a);color:#fff;text-align:center;padding:22px 18px;border-bottom:3px solid #b7831f}",
+        "#dlg-pembuat h2{outline:0;margin:0;font-size:20px;color:#fff}#dlg-pembuat header p{margin:6px 0 0;color:#e6c675;font-size:14px}",
+        "#dlg-pembuat section{margin:14px;padding:14px 16px;background:#fff;border-radius:16px;box-shadow:0 4px 0 #c3ccdc;font-size:14px;line-height:1.6}",
+        "#dlg-pembuat h3{margin:0 0 6px;font-size:15px;color:#8a6116}#dlg-pembuat p,#dlg-pembuat ul{margin:0}#dlg-pembuat ul{padding-left:18px}",
+        "#dlg-pembuat .aksi{display:flex;gap:10px;padding:4px 14px 18px}",
+        "#dlg-pembuat .aksi>*{flex:1;min-height:46px;display:grid;place-items:center;border:0;border-radius:12px;font:inherit;font-weight:700;text-decoration:none;cursor:pointer;background:#fff;color:#0b1b3a;box-shadow:0 4px 0 #b9c4d6}",
+        "#dlg-pembuat .aksi>a{background:#0b6b47;color:#fff;box-shadow:0 4px 0 #064430}",
+        "#dlg-pembuat{text-align:center;font-family:'Plus Jakarta Sans',system-ui,sans-serif}",
+        "#dlg-pembuat header{padding:28px 20px 22px}#dlg-pembuat h2{font-size:19px;line-height:1.4;text-wrap:balance}",
+        "#dlg-pembuat header p{font-size:13px;margin-top:10px;padding-top:10px;border-top:1px solid #e6c67555}",
+        "#dlg-pembuat section{padding:18px 18px 16px}",
+        "#dlg-pembuat h3{display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:8px;color:#0b1b3a}",
+        "#dlg-pembuat h3 .ikp{margin:0}",
+        "#dlg-pembuat ul{list-style:none;padding:0}#dlg-pembuat li{padding:8px 0;text-wrap:balance}#dlg-pembuat li+li{border-top:1px solid #e3e8f1}",
+        "#dlg-pembuat section p{text-wrap:pretty}#dlg-pembuat .skl{font-weight:700;color:#8a6116}",
+        "#dlg-pembuat[open]{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start;width:min(820px,94vw);max-height:96vh;max-height:96dvh;padding:0 0 14px;overflow:auto}",
+        "#dlg-pembuat>*{grid-column:1/-1;min-width:0}",
+        "#dlg-pembuat header{padding:16px 16px 12px}#dlg-pembuat header p{margin-top:8px;padding-top:8px}",
+        "#dlg-pembuat section{margin:0 14px;padding:11px 14px;font-size:13.5px;line-height:1.5}",
+        "#dlg-pembuat h3{flex-direction:row;justify-content:center;gap:9px;margin-bottom:6px;font-size:14px}",
+        "#dlg-pembuat h3 .ikp{width:26px;height:26px}#dlg-pembuat h3 .ikp svg{width:15px;height:15px}",
+        "#dlg-pembuat li{padding:3px 0}#dlg-pembuat .aksi{padding:0 14px 4px}#dlg-pembuat .aksi>*{min-height:42px}",
+        "@media (min-width:700px){#dlg-pembuat section:nth-of-type(2){grid-column:1;margin-right:0}#dlg-pembuat section:nth-of-type(3){grid-column:2;margin-left:0}}",
+        "@media (max-width:699px){#dlg-pembuat[open]{gap:8px}#dlg-pembuat h2{font-size:17px}}",
+        "@media (max-height:820px){#dlg-pembuat[open]{gap:7px;padding-bottom:10px}#dlg-pembuat header{padding:10px 12px 8px}#dlg-pembuat h2{font-size:15px}#dlg-pembuat header p{font-size:11.5px;margin-top:4px;padding-top:4px}#dlg-pembuat section{padding:7px 10px;font-size:12px;line-height:1.35}#dlg-pembuat h3{font-size:12.5px;margin-bottom:3px}#dlg-pembuat h3 .ikp{width:20px;height:20px}#dlg-pembuat li{padding:1px 0}#dlg-pembuat .aksi>*{min-height:38px}}"
+      ].join("");
+      document.head.appendChild(st);
+      var d = document.createElement("dialog"); d.id = "dlg-pembuat"; d.setAttribute("aria-label", "Pembuat aplikasi");
+      d.innerHTML =
+        "<header><h2 tabindex='-1' autofocus>Muhammad Hasratul, S.Pd., Gr., M.M., CH</h2><p>Guru Bimbingan dan Konseling · Pembuat Aplikasi</p></header>" +
+        "<section><h3>" + ik("info") + "Tentang aplikasi</h3><p>SUPERAPP SOBAT BK adalah ruang kerja digital terpadu untuk layanan Bimbingan dan Konseling. Data siswa, asesmen, pencatatan layanan, dan administrasi disatukan agar pekerjaan guru BK lebih tertata, sehingga lebih banyak waktu untuk mendampingi siswa.</p></section>" +
+        "<section><h3>" + ik("kartu") + "Profil</h3><p>Lahir di Bone, 21 Maret 1991<br>Tinggal di Makassar<br>Kontak: 085111032103</p></section>" +
+        "<section><h3>" + ik("toga") + "Pendidikan dan keahlian</h3><ul><li>S1 Bimbingan dan Konseling, Universitas Negeri Makassar</li><li>S2 Pascasarjana Amkop Makassar</li><li>Alumni PPG dan SM3T Angkatan 4</li><li>Alumni Master Hypnotist IBH (CH)</li></ul></section>" +
+        "<section><h3>" + ik("versi") + "Versi aplikasi</h3><p>SUPERAPP SOBAT BK 2.0 © " + new Date().getFullYear() + '</p><p data-identitas="nama" class="skl"></p></section>' +
+        '<div class="aksi"><a href="https://wa.me/6285111032103" target="_blank" rel="noopener">WhatsApp</a><button type="button">Tutup</button></div>';
+      d.querySelector("button").onclick = function () { d.close(); };
+      d.addEventListener("click", function (e) { if (e.target === d) d.close(); });
+      window.addEventListener("hashchange", function () { if (d.open) d.close(); });
+      document.body.appendChild(d);
+    }
+    var c = el("button", "btn-pembuat"); c.type = "button";
+    c.innerHTML = ik("orang") + "Pembuat Aplikasi";
+    c.onclick = function () { document.querySelector("#dlg-pembuat .skl").textContent = (window.SUPERAPP_IDENTITAS || {}).nama || ""; document.getElementById("dlg-pembuat").showModal(); };
+    return c;
+  }
+
+  function tombolPanduan() {
+    if (!document.getElementById("dlg-panduan")) {
+      var st = document.createElement("style");
+      st.textContent = [
+        "#dlg-panduan{width:min(880px,94vw);max-height:92vh;max-height:92dvh;padding:0;border:0;border-radius:22px;background:#f1f4f9;color:#0b1b3a;text-align:center;font-family:'Plus Jakarta Sans',system-ui,sans-serif;box-shadow:0 8px 0 #b7831f,0 34px 70px rgba(11,27,58,.55);overscroll-behavior:contain}",
+        "#dlg-panduan::backdrop{background:rgba(11,27,58,.45);-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);touch-action:none}",
+        "html:has(#dlg-panduan[open]),html:has(#dlg-panduan[open]) body{overflow:hidden}",
+        "#dlg-panduan header{background:linear-gradient(#21427c,#0b1b3a);color:#fff;padding:18px;border-bottom:3px solid #b7831f}",
+        "#dlg-panduan h2{margin:0;font-size:20px;color:#fff;outline:0}#dlg-panduan header p{margin:6px 0 0;font-size:13px;color:#e6c675}",
+        "#dlg-panduan .isi{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;padding:14px}",
+        "#dlg-panduan section{padding:14px;background:#fff;border-radius:16px;box-shadow:0 4px 0 #c3ccdc;font-size:13.5px;line-height:1.55}",
+        "#dlg-panduan .ikn{display:grid;place-items:center;width:42px;height:42px;margin:0 auto 10px;border-radius:13px;color:#fff;background:linear-gradient(145deg,#3b5f96,#0b1b3a);box-shadow:inset 0 1px 0 #fff6,0 4px 0 #b7831f}#dlg-panduan .ikn svg{width:23px;height:23px}#dlg-panduan h3{margin:0 0 5px;font-size:15px}#dlg-panduan section p{margin:0}",
+        "#dlg-panduan .lebar{grid-column:1/-1}#dlg-panduan .kuat{background:#fff6dc;box-shadow:0 4px 0 #d9a93f;font-weight:600}",
+        "#dlg-panduan .tutup{position:sticky;bottom:0;padding:10px 14px 14px;background:#f1f4f9}",
+        "#dlg-panduan button{width:100%;min-height:44px;border:0;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;background:linear-gradient(#21427c,#0b1b3a);color:#fff;box-shadow:0 4px 0 #b7831f}"
+      ].join("");
+      document.head.appendChild(st);
+      var isi = [
+        ["biodata", "Ruang Data SOBAT BK", "Mengelola data siswa, guru, dan warga sekolah. Jaga kerahasiaannya, terutama kunci login siswa. Tanggung jawab Admin berbeda dengan Guru BK."],
+        ["titip-bk", "TITIP BK", "Jika BK ditugaskan menangani barang sitaan: catat dan foto barang, perbarui status, lalu cetak berita acara."],
+        ["agenda", "Agenda BK", "Isi agenda, pantau jadwal, lalu tandai kegiatan yang sudah terlaksana."],
+        ["siap-bk", "SIAP BK", "Dokumentasi semua layanan BK: pilih jenis layanan, isi catatan, lalu simpan atau cetak."],
+        ["pintar-bk", "PINTAR BK", "Susun RPL BK klasikal, konseling individu, konseling kelompok, dan bimbingan kelompok. Periksa hasilnya sebelum dipakai."],
+        ["aum", "AUM", "Bagikan AUM Umum, olah hasilnya, lalu susun Program Tahunan BK."],
+        ["persona", "Persona Edu", "Asesmen diagnostik nonkognitif untuk mengenali kondisi dan kebutuhan siswa."],
+        ["sosiometri", "Sosiometri", "Asesmen nontes: bagikan angket, lalu baca hubungan sosial siswa lewat sosiogram."],
+        ["evaluasi", "Ruang Evaluasi", "Evaluasi proses dan hasil layanan, serta atur jam efektif BK per semester dan tahun ajaran."],
+        ["sipedas", "SIPEDAS", "Catat, olah, dan rekap kehadiran siswa."],
+        ["aksara", "AKSARA", "Kelola persuratan pendukung layanan BK, termasuk surat yang berkaitan dengan SIAP BK."],
+        ["sobat-bk", "Portal Layanan", "Satu pintu untuk konsultasi, laporan, saran, izin, dan jadwal pertemuan dengan siswa atau orang tua. Isi situs untuk umum juga diatur di sini."]
+      ];
+      var d = document.createElement("dialog"); d.id = "dlg-panduan"; d.setAttribute("aria-label", "Panduan singkat Guru BK");
+      d.innerHTML = "<header><h2 tabindex='-1' autofocus>Panduan Singkat</h2><p>Khusus Guru BK</p></header><div class='isi'>" +
+        "<section class='lebar'><h3>Sebelum mulai</h3><p>Masuk dengan akun sendiri, ganti PIN, lalu periksa identitas sekolah. Setiap Guru BK bertanggung jawab atas isi layanannya. Layanan guru lain tidak dapat dilihat, kecuali yang bersifat umum.</p></section>" +
+        isi.map(function (x) { return "<section>" + "<span class='ikn'>" + icon(x[0]) + "</span><h3>" + x[1] + "</h3><p>" + x[2] + "</p></section>"; }).join("") +
+        "<section class='lebar'><h3>Keamanan data</h3><p>Jangan bagikan PIN, keluar setelah memakai perangkat bersama, dan jaga rahasia konseling.</p></section>" +
+        "<section class='lebar kuat'><p>Terima kasih, Guru BK. Satu catatan yang rapi dan satu telinga yang mau mendengar bisa sangat berarti bagi seorang siswa. Teruslah hadir untuk mereka, dan jangan lupa menjaga diri sendiri.</p></section>" +
+        "</div><div class='tutup'><button type='button'>Tutup</button></div>";
+      d.querySelector("button").onclick = function () { d.close(); };
+      window.addEventListener("hashchange", function () { if (d.open) d.close(); });
+      document.body.appendChild(d);
+    }
+    var c = el("button", "btn-pembuat"); c.type = "button"; c.innerHTML = "📘 Panduan";
+    c.onclick = function () { document.getElementById("dlg-panduan").showModal(); };
+    return c;
+  }
+
   var $ = function (id) { return document.getElementById(id); };
   var session = null, currentSlug = null, frames = {};
 
@@ -347,7 +457,7 @@
     var pin = el("button", "btn ghost", "🔒 Ganti PIN");
     pin.type = "button"; pin.setAttribute("style", "margin-top:10px;padding:8px 14px;font-size:13px");
     pin.addEventListener("click", bukaGantiPin);
-    [el("p", "tgl"), el("h2"), info, pin].forEach(function (x) { teks.appendChild(x); });
+    [el("p", "tgl"), el("h2"), info, pin, tombolPembuat(), tombolPanduan()].forEach(function (x) { teks.appendChild(x); });
     var sisi = el("div", "hero-sisi"), langit = el("div", "langit"); langit.setAttribute("aria-hidden", "true");
     sisi.appendChild(langit); sisi.appendChild(el("div", "jam"));
     hero.appendChild(teks); hero.appendChild(sisi); home.appendChild(hero);
