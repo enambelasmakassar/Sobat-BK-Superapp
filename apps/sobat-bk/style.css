@@ -610,3 +610,16 @@
 .kabar-nav button { width: 10px; height: 10px; border: 0; padding: 0; border-radius: 99px; background: #cbd5e1; cursor: pointer; }
 .kabar-nav button.aktif { width: 26px; background: #1e3a8a; }
 .kabar-nav button.panah { width: 36px; height: 36px; background: #eef2ff; color: #1e3a8a; font-size: 22px; line-height: 1; }
+
+/* ===== Penyesuaian layar HP ===== */
+@media (max-width: 480px) {
+  /* Ukuran berbasis rem (teks, jarak, tombol Tailwind) mengikuti lebar layar */
+  html { font-size: clamp(84%, 3.8vw, 100%); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  img, video, iframe { max-width: 100%; }
+  table { font-size: 0.8rem; }
+  h1, h2, h3, h4, p { overflow-wrap: break-word; }
+  .swal2-popup { width: calc(100vw - 24px) !important; padding-bottom: 1rem !important; }
+  .swal2-toast { width: auto !important; }
+  /* Kolom isian tetap 16px agar layar tidak membesar sendiri saat mengetik */
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px !important; }
+}
