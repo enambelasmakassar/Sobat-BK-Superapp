@@ -114,7 +114,7 @@
         if (foto) doc.addImage(foto, 'PNG', R - 30, y, 30, 40);
         else { doc.rect(R - 30, y, 30, 40); huruf(8); doc.text('PAS FOTO 3 x 4', R - 15, y + 21, { align: 'center' }); }
         const atasR = y;
-        tabel(null, [['Nama Lengkap', ':', p.nama_lengkap || nama], ['NISN', ':', p.nisn || ds.nisn || '-'], ['Kelas', ':', p.kelas || ds.kelas || '-'], ['Jenis Kelamin', ':', p.jenis_kelamin || '-'], ['Tempat, Tanggal Lahir', ':', [p.tempat_lahir, p.tanggal_lahir && tgl(p.tanggal_lahir)].filter(Boolean).join(', ') || '-']],
+        tabel(null, [['Nama Lengkap', ':', [p.nama_lengkap || nama, Siswa.cap({ status: p.status_sekolah })].filter(Boolean).join(' ')], ['NISN', ':', p.nisn || ds.nisn || '-'], ['Kelas', ':', p.kelas || ds.kelas || '-'], ['Jenis Kelamin', ':', p.jenis_kelamin || '-'], ['Tempat, Tanggal Lahir', ':', [p.tempat_lahir, p.tanggal_lahir && tgl(p.tanggal_lahir)].filter(Boolean).join(', ') || '-']],
           { theme: 'plain', columnStyles: { 0: { cellWidth: 48 }, 1: { cellWidth: 4, halign: 'left' }, 2: { halign: 'left' } }, styles: { font: F, fontSize: 9.5, cellPadding: 0.9, textColor: 0, halign: 'left' }, margin: { left: M, right: 50 } });
         y = Math.max(y, atasR + 44);
       }
@@ -193,6 +193,7 @@
         huruf(); doc.text('Mengetahui,', 55, y, { align: 'center' }); doc.text((I.jabatan_kepsek || k.jabatan) + ',', 55, y + 5, { align: 'center' });
         orang(55, k.nama, SUPERAPP_NOID(I.status_kepsek || k.status_id, k.id || '-'));
       }
+      Siswa.catatan(doc);
       const blob = doc.output('blob');
       if (!window.open(URL.createObjectURL(blob), '_blank')) doc.save(`Buku_Pribadi_${nama.replace(/\s+/g, '_')}.pdf`);
     }

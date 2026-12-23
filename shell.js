@@ -381,10 +381,16 @@
       $("st-donat").style.setProperty("--l", (d.laki + d.perempuan ? d.laki * 100 / (d.laki + d.perempuan) : 0) + "%");
       $("st-donat").classList.toggle("ada", d.laki + d.perempuan > 0);
       $("st-bar-l").style.flexGrow = d.laki; $("st-bar-p").style.flexGrow = d.perempuan;
+      // angka tidak aktif hanya tampil bila server sudah diperbarui
+      if ($("st-nonaktif") && d.lulus !== undefined) {
+        $("st-nonaktif").hidden = false;
+        ["lulus", "keluar", "pindah"].forEach(function (k) { $("st-" + k).textContent = d[k]; });
+        $("st-na").textContent = d.lulus + d.keluar + d.pindah;
+      }
       $("st-catatan").textContent = d.kosong ? d.kosong + " siswa belum mengisi jenis kelamin di Ruang Data." : "";
     }
     var c = null;
-    try { c = JSON.parse(sessionStorage.getItem("superapp_statistik")); } catch (e) {}
+    try { c = JSON.parse(sessionStorage.getItem("superapp_statistik_v2")); } catch (e) {}
     if (c && c.token === session.token && Date.now() - c.waktu < 600000) return tampil(c.data);
     var token = session.token;
     function gagal() {
@@ -395,7 +401,7 @@
       if (!session || session.token !== token) return;
       if (r.status !== "success") return gagal();
       tampil(r.statistik);
-      try { sessionStorage.setItem("superapp_statistik", JSON.stringify({ token: token, waktu: Date.now(), data: r.statistik })); } catch (e) {}
+      try { sessionStorage.setItem("superapp_statistik_v2", JSON.stringify({ token: token, waktu: Date.now(), data: r.statistik })); } catch (e) {}
     }).catch(gagal);
   }
 
@@ -502,12 +508,15 @@
     var papan = el("div", "papan");
     papan.innerHTML =
       '<section class="rekap" aria-label="Rekap siswa">' +
-        '<div class="atas"><div><span>Siswa terdaftar</span><b id="st-total">…</b></div>' +
+        '<div class="atas"><div><span>Siswa aktif</span><b id="st-total">…</b></div>' +
         '<div class="kanan"><span>Jumlah kelas</span><b id="st-kelas">…</b></div></div>' +
         '<div class="donat3d" id="st-donat" aria-hidden="true"></div>' +
         '<div class="bilah" aria-hidden="true"><i id="st-bar-l"></i><i id="st-bar-p"></i></div>' +
         '<ul><li class="l"><span>Laki-laki</span><b id="st-l">…</b><small id="st-pl"></small></li>' +
         '<li class="p"><span>Perempuan</span><b id="st-p">…</b><small id="st-pp"></small></li></ul>' +
+      '<div class="nonaktif" id="st-nonaktif" hidden><span>Tidak aktif lagi: <strong id="st-na"></strong> siswa</span>' +
+        '<dl><div class="lulus"><dt>Lulus</dt><dd id="st-lulus"></dd></div><div class="keluar"><dt>Keluar</dt><dd id="st-keluar"></dd></div>' +
+        '<div class="pindah"><dt>Pindah</dt><dd id="st-pindah"></dd></div></dl></div>' +
       '</section>' +
       '<p class="catatan" id="st-catatan"></p>' +
       '<figure class="semangat"><blockquote></blockquote><figcaption>Penyemangat hari ini</figcaption></figure>';
@@ -576,7 +585,7 @@
     var tok = session && session.token;
     if (tok) { api({ action: "logout", token: tok }).catch(function () {}); }
     session = null; guru = null; $("guru-isi").textContent = ""; $("guru").hidden = true; $("profil-isi").textContent = ""; $("profil").hidden = true; profilCache = {}; profilData = null; clearSession(); clearChildSessions();
-    try { sessionStorage.removeItem(CACHE_RINGKASAN); sessionStorage.removeItem("superapp_statistik"); } catch (e) {}
+    try { sessionStorage.removeItem(CACHE_RINGKASAN); sessionStorage.removeItem("superapp_statistik_v2"); } catch (e) {}
     try { Object.keys(localStorage).filter(function (k) { return k.indexOf("pbk_") === 0; }).forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {} // cache RPLBK
     Object.keys(frames).forEach(function (k) { frames[k].remove(); }); frames = {};
     currentSlug = null; if (location.hash) history.replaceState(null, "", location.pathname + location.search);
@@ -664,7 +673,8 @@
       daftar.forEach(function (x) {
         var li = el("li"), a = el("a"); a.href = "#/profil/" + encodeURIComponent(x.nisn);
         a.innerHTML = "<b></b><small></small>"; a.querySelector("b").textContent = x.nama_lengkap || "-";
-        a.querySelector("small").textContent = [x.kelas, "NISN " + x.nisn, x.status_sekolah && x.status_sekolah !== "Aktif" ? x.status_sekolah : ""].filter(Boolean).join(" · ");
+        a.querySelector("small").textContent = [x.kelas, "NISN " + x.nisn, ].filter(Boolean).join(" · ");
+        if (x.status_sekolah && x.status_sekolah !== "Aktif") a.querySelector("b").appendChild(el("span", "st-siswa " + x.status_sekolah.toLowerCase(), x.status_sekolah));
         li.appendChild(a); ul.appendChild(li);
       });
     }
@@ -858,8 +868,10 @@
       '<a class="btn ghost g-balik" href="#/">‹ Beranda</a>' +
       '<article class="g-detail p360"><header><span class="guru-foto">' + esc(String(p.nama_lengkap || "?").charAt(0)) +
       (/^https?:/.test(fotoUrl) ? '<img src="' + esc(fotoUrl) + '" alt="" onerror="this.remove()">' : "") + "</span>" +
-      "<h2>" + esc(p.nama_lengkap) + "</h2><p>" + esc([p.kelas, "NISN " + p.nisn, p.status_sekolah].filter(Boolean).join(" · ")) + "</p></header>" +
-      '<div class="g-data">' + saring + '<nav class="p-tabs" role="tablist">' +
+      "<h2>" + esc(p.nama_lengkap) + "</h2><p>" + esc([p.kelas, "NISN " + p.nisn].filter(Boolean).join(" · ")) + "</p>" +
+      '<span class="st-siswa ' + esc(String(p.status_sekolah || "Aktif").toLowerCase()) + '">' + esc(p.status_sekolah || "Aktif") + "</span></header>" +
+      '<div class="g-data">' + (p.status_sekolah && p.status_sekolah !== "Aktif" ?
+        '<p class="st-pita ' + esc(p.status_sekolah.toLowerCase()) + '" role="status">' + esc(({ Lulus: "Siswa ini sudah lulus.", Keluar: "Siswa ini sudah keluar dari sekolah.", Pindah: "Siswa ini sudah pindah sekolah." })[p.status_sekolah] || "Siswa ini tidak aktif.") + "</p>" : "") + saring + '<nav class="p-tabs" role="tablist">' +
       tabs.map(function (t) { return '<button type="button" role="tab" class="p-tab" data-tab="' + t[0] + '">' + esc(t[1]) + "</button>"; }).join("") +
       '</nav><div id="p-badan" data-tab="' + esc(tabAktif) + '">' + badan + "</div></div></article>";
     $("p-saring-info").textContent = info;

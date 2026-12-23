@@ -83,6 +83,8 @@ label{display:block;font-weight:600;font-size:13px}label input,label select,labe
 @media(max-width:760px){#kpi{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}}
 @media(max-width:600px){.isi>label.setengah{grid-column:1/-1}.kertas{padding:6mm;font-size:9pt;min-height:0}.kop img{width:1.5cm;height:1.5cm}}
 @media print{@page{size:A4;margin:10mm 18mm}body{background:#fff}main,dialog,.bar,#tip,#toast{display:none!important}#pratinjau{position:static;overflow:visible;background:none}.kertas{width:auto;max-width:none;min-height:0;margin:0;padding:0;font-size:11pt}.kop img{width:2.2cm;height:2.2cm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+
+.tanda{display:inline-block;padding:1px 8px;border-radius:99px;font-size:11.5px;font-weight:700;vertical-align:middle}.tanda.lulus{background:#dbeafe;color:#1e3a8a}.tanda.keluar{background:#fee2e2;color:#7f1d1d}.tanda.pindah{background:#fef3c7;color:#78350f}
 </style><style>
 /* Tampilan 3D profesional (navy & emas) */
 @media screen{
@@ -175,6 +177,7 @@ dialog::backdrop{touch-action:none}
 <script src="../../shared/identitas.js"></script>
 <script>
 const $=id=>document.getElementById(id), dlg=$('dlg');
+const tanda=d=>d&&d.status_siswa?` <span class="tanda ${d.status_siswa.toLowerCase()}">${d.status_siswa}</span>`:'';
 const e=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const hariIni=()=>new Date().toLocaleDateString('en-CA');
 let D={data:[],barang:[]};
@@ -191,7 +194,7 @@ function tampil(){
   const total=Math.max(1,Math.ceil(a.length/PER_HALAMAN));hal=Math.min(Math.max(1,hal),total);
   const awal=(hal-1)*PER_HALAMAN;
   $('halnav').innerHTML=a.length>PER_HALAMAN?`<span>Menampilkan ${awal+1}–${Math.min(awal+PER_HALAMAN,a.length)} dari ${a.length}</span><div class="baris"><button type="button" data-h="1" ${hal===1?'disabled':''} aria-label="Halaman pertama">«</button><button type="button" data-h="${hal-1}" ${hal===1?'disabled':''}>Sebelumnya</button><b>Halaman ${hal} dari ${total}</b><button type="button" data-h="${hal+1}" ${hal===total?'disabled':''}>Berikutnya</button><button type="button" data-h="${total}" ${hal===total?'disabled':''} aria-label="Halaman terakhir">»</button></div>`:'';
-  $('daftar').innerHTML=a.slice(awal,awal+PER_HALAMAN).map(d=>`<article class="kartu ${d.kategori}" data-id="${d.id}"><div><b>${e(d.nama_siswa)}</b> ${e(d.kelas)}<small>NISN ${e(d.nisn||'-')}</small>${e(d.barang)} (${d.jumlah})${d.kategori!=='Biasa'?' · '+d.kategori:''}<small>Disita ${tgl(d.tanggal)} · diinput ${e(d.pencatat_nama)}</small>${d.catatan_awal?`<small>Catatan: ${e(d.catatan_awal)}</small>`:''}</div><span class="lbl ${d.status==='Disimpan'?'simpan':''}">${e(d.status)}${telat(d)?`<span class="telat">${lamaHari(d)} hari</span>`:''}</span>
+  $('daftar').innerHTML=a.slice(awal,awal+PER_HALAMAN).map(d=>`<article class="kartu ${d.kategori}" data-id="${d.id}"><div><b>${e(d.nama_siswa)}</b> ${e(d.kelas)}${tanda(d)}<small>NISN ${e(d.nisn||'-')}</small>${e(d.barang)} (${d.jumlah})${d.kategori!=='Biasa'?' · '+d.kategori:''}<small>Disita ${tgl(d.tanggal)} · diinput ${e(d.pencatat_nama)}</small>${d.catatan_awal?`<small>Catatan: ${e(d.catatan_awal)}</small>`:''}</div><span class="lbl ${d.status==='Disimpan'?'simpan':''}">${e(d.status)}${telat(d)?`<span class="telat">${lamaHari(d)} hari</span>`:''}</span>
   <div class="baris">${d.status==='Disimpan'?'<button class="utama" data-a="selesai">Selesaikan</button>':''}${d.status==='Disimpan'?'<button class="wa" data-a="wa">WA Orang Tua</button>':''}<button data-a="ba">Berita acara</button><button data-a="rs">Riwayat siswa</button><button data-a="rb">Riwayat barang</button>${d.foto||d.foto_serah?'<button data-a="foto">Foto</button>':''}${d.status==='Disimpan'&&d.pencatat===D.saya?'<button data-a="ubah">Ubah</button>':''}${d.pencatat===D.saya?'<button class="hapus" data-a="hapus">Hapus</button>':''}</div></article>`).join('');
 }
 
@@ -236,9 +239,9 @@ function beranda(){
   $('g-status').innerHTML=donat(a);
   $('g-barang').innerHTML=bilah(hitung(a,d=>d.barang).slice(0,8));
   $('g-kelas').innerHTML=bilah(hitung(a,d=>d.kelas).slice(0,8));
-  $('g-ulang').innerHTML=ulang.slice(0,5).map(([k,v])=>{const d=a.find(x=>kunciSiswa(x)===k);return `<button data-rs="${d.id}"><span>${e(d.nama_siswa)}<small>${e(d.kelas)}</small></span><em>${v} kali</em></button>`}).join('')||'<p class="kosong">Tidak ada siswa berulang.</p>';
+  $('g-ulang').innerHTML=ulang.slice(0,5).map(([k,v])=>{const d=a.find(x=>kunciSiswa(x)===k);return `<button data-rs="${d.id}"><span>${e(d.nama_siswa)}${tanda(d)}<small>${e(d.kelas)}</small></span><em>${v} kali</em></button>`}).join('')||'<p class="kosong">Tidak ada siswa berulang.</p>';
   const lama=D.data.filter(d=>d.status==='Disimpan').sort((x,y)=>x.tanggal.localeCompare(y.tanggal)).slice(0,5);
-  $('g-lama').innerHTML=lama.map(d=>`<button data-rs="${d.id}"><span>${e(d.barang)} (${d.jumlah}) · ${e(d.nama_siswa)}<small>${e(d.kelas)} · disita ${tgl(d.tanggal)}</small></span><em>${Math.max(0,Math.round((new Date(hariIni())-new Date(d.tanggal))/864e5))} hari</em></button>`).join('')||'<p class="kosong">Semua barang sudah diselesaikan.</p>';
+  $('g-lama').innerHTML=lama.map(d=>`<button data-rs="${d.id}"><span>${e(d.barang)} (${d.jumlah}) · ${e(d.nama_siswa)}${tanda(d)}<small>${e(d.kelas)} · disita ${tgl(d.tanggal)}</small></span><em>${Math.max(0,Math.round((new Date(hariIni())-new Date(d.tanggal))/864e5))} hari</em></button>`).join('')||'<p class="kosong">Semua barang sudah diselesaikan.</p>';
 }
 function tab(n){['beranda','data'].forEach(x=>{$(x).hidden=x!==n;$('t-'+x).setAttribute('aria-selected',x===n)});if(n==='beranda'&&D.data)beranda()}
 $('t-beranda').onclick=()=>tab('beranda');$('t-data').onclick=()=>tab('data');$('periode').onchange=beranda;
@@ -306,8 +309,8 @@ function formCatat(d={}){
   const a=D.barang.filter(b=>b.aktif||b.nama===d.barang).map(b=>b.nama);
   const f=buka(d.id?'Ubah data':'Catat barang',inp('nama_siswa','Nama siswa (ketik 3 huruf)',d.nama_siswa,'text','list="ls" required autocomplete="off"')+'<datalist id="ls"></datalist>'+inp('kelas','Kelas',d.kelas)+inp('nisn','NISN',d.nisn,'text','inputmode="numeric" maxlength="10"')+pil('barang','Barang',a,d.barang)+inp('jumlah','Jumlah',d.jumlah||1,'number','min="1"')+inp('tanggal','Tanggal',d.tanggal||hariIni(),'date','required')+inp('alasan','Alasan / kronologi',d.alasan)+inp('tempat','Tempat penyimpanan',d.tempat)+`<label>Catatan<textarea name="catatan_awal" rows="3">${e(d.catatan_awal)}</textarea></label>`+inp('foto','Foto barang','','file','accept="image/*"'),v=>api('simpan',{...v,id:d.id}));
   let ada=[],t;
-  f.nama_siswa.oninput=()=>{const s=ada.find(x=>x.nama_lengkap+' - '+x.kelas===f.nama_siswa.value);if(s){f.nama_siswa.value=s.nama_lengkap;f.kelas.value=s.kelas||'';f.nisn.value=s.nisn||'';return}
-    f.nisn.value='';clearTimeout(t);t=setTimeout(async()=>{ada=(await api('cariSiswa',{q:f.nama_siswa.value}).catch(()=>({siswa:[]}))).siswa;$('ls').innerHTML=ada.map(x=>`<option value="${e(x.nama_lengkap+' - '+x.kelas)}">`).join('')},400)};
+  f.nama_siswa.oninput=()=>{const label=x=>x.nama_lengkap+' - '+x.kelas+(x.status_sekolah&&x.status_sekolah!=='Aktif'?' - '+x.status_sekolah.toUpperCase():'');const s=ada.find(x=>label(x)===f.nama_siswa.value);if(s){f.nama_siswa.value=s.nama_lengkap;f.kelas.value=s.kelas||'';f.nisn.value=s.nisn||'';return}
+    f.nisn.value='';clearTimeout(t);t=setTimeout(async()=>{ada=(await api('cariSiswa',{q:f.nama_siswa.value}).catch(()=>({siswa:[]}))).siswa;$('ls').innerHTML=ada.map(x=>`<option value="${e(label(x))}">`).join('')},400)};
 }
 /* ---------- WhatsApp orang tua ---------- */
 function nomorWA(v){let n=String(v??'').split(/[\/,;&]| atau /i)[0].replace(/\D/g,'');
@@ -351,7 +354,7 @@ function jejak(d){
 }
 function riwayat(jenis,d){
   const kunci=x=>jenis==='barang'?x.barang:x.nisn||(x.nama_siswa+'|'+x.kelas).toLowerCase();
-  const a=D.data.filter(x=>kunci(x)===kunci(d)), judul='Riwayat '+(jenis==='barang'?'barang: '+e(d.barang):'siswa: '+e(d.nama_siswa)+' '+e(d.kelas)+' (NISN '+e(d.nisn||'-')+')');
+  const a=D.data.filter(x=>kunci(x)===kunci(d)), judul='Riwayat '+(jenis==='barang'?'barang: '+e(d.barang):'siswa: '+e(d.nama_siswa)+' '+e(d.kelas)+' (NISN '+e(d.nisn||'-')+')'+tanda(d));
   const susun=(layar,foto={})=>`<p>${a.length} kejadian, ${a.filter(x=>x.status==='Disimpan').length} masih disimpan</p>`+a.map(x=>`<div class="rw"><b>${e(jenis==='barang'?x.nama_siswa+' '+x.kelas+' (NISN '+(x.nisn||'-')+')':x.barang)} (${x.jumlah})</b>${jejak(x)}${foto[x.id]?galeri(foto[x.id]):''}${layar&&(x.foto||x.foto_serah)?`<div class="wadah-foto"><button type="button" data-foto="${x.id}">Lihat foto</button></div>`:''}</div>`).join('');
   const isi=susun(false);
   buka(judul,susun(true)+'<button type="button" id="cr">Cetak riwayat</button>');
@@ -462,7 +465,7 @@ function isiRekap(a,periode,status){
   return `<div class="judul"><h2>Laporan Rekapitulasi Barang Sitaan Siswa</h2><div>Periode: ${e(periode)}${status?' · Status: '+e(status):''}</div></div>
   <h4>A. Ringkasan</h4><table class="ringkas"><tr>${ringkas.map(x=>`<th>${x[0]}</th>`).join('')}</tr><tr>${ringkas.map(x=>`<td>${x[1]}</td>`).join('')}</tr></table>
   <h4>B. Rekapitulasi per Jenis Barang</h4><table class="rekap jenis"><thead><tr><th>No.</th><th>Jenis barang</th><th>Kategori</th><th>Kejadian</th><th>Disimpan</th><th>Selesai</th></tr></thead><tbody>${jenis.map((r,i)=>`<tr><td>${i+1}</td>${r.map(v=>`<td>${e(v)}</td>`).join('')}</tr>`).join('')||'<tr><td colspan="6">Tidak ada data.</td></tr>'}</tbody></table>
-  <h4>C. Rincian Data</h4><table class="rekap rinci"><thead><tr><th>No.</th><th>Tanggal disita</th><th>Nama siswa / NISN</th><th>Kelas</th><th>Barang (jumlah)</th><th>Status</th><th>Penerima / saksi</th><th>Guru pencatat</th></tr></thead><tbody>${[...a].sort((x,y)=>x.tanggal.localeCompare(y.tanggal)||x.id-y.id).map((d,i)=>`<tr><td>${i+1}</td><td>${pendek(d.tanggal)}</td><td>${e(d.nama_siswa)}<br><small>${e(d.nisn||'-')}</small></td><td>${e(d.kelas)}</td><td>${e(d.barang)} (${d.jumlah})</td><td>${e(d.status)}${d.tgl_selesai&&d.status!=='Disimpan'?'<br><small>'+pendek(d.tgl_selesai)+'</small>':''}</td><td>${e(d.status==='Disimpan'?'-':d.penerima||'-')}</td><td>${e(d.pencatat_nama)}</td></tr>`).join('')||'<tr><td colspan="8">Tidak ada data.</td></tr>'}</tbody></table>`;
+  <h4>C. Rincian Data</h4><table class="rekap rinci"><thead><tr><th>No.</th><th>Tanggal disita</th><th>Nama siswa / NISN</th><th>Kelas</th><th>Barang (jumlah)</th><th>Status</th><th>Penerima / saksi</th><th>Guru pencatat</th></tr></thead><tbody>${[...a].sort((x,y)=>x.tanggal.localeCompare(y.tanggal)||x.id-y.id).map((d,i)=>`<tr><td>${i+1}</td><td>${pendek(d.tanggal)}</td><td>${e(d.nama_siswa)}${d.status_siswa?' ('+d.status_siswa+')':''}<br><small>${e(d.nisn||'-')}</small></td><td>${e(d.kelas)}</td><td>${e(d.barang)} (${d.jumlah})</td><td>${e(d.status)}${d.tgl_selesai&&d.status!=='Disimpan'?'<br><small>'+pendek(d.tgl_selesai)+'</small>':''}</td><td>${e(d.status==='Disimpan'?'-':d.penerima||'-')}</td><td>${e(d.pencatat_nama)}</td></tr>`).join('')||'<tr><td colspan="8">Tidak ada data.</td></tr>'}</tbody></table>`;
 }
 function susunRekap(){
   const a=$('dari').value,b=$('sampai').value,cari=$('cari').value.toLowerCase(),st=$('fs').value,tg=v=>tgl(v);

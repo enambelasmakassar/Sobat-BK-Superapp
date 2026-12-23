@@ -47,7 +47,7 @@ async function buatPdf() {
   let lalu = '';
   for (const a of isi) {
     const x = M + 8;
-    const siswa = a.siswa.map(s => inisial(s.nama) + (s.kelas ? ' (' + s.kelas + ')' : '')).join(', ');
+    const siswa = a.siswa.map(s => inisial(s.nama) + (s.kelas ? ' (' + s.kelas + ')' : '') + (s.status ? ' [' + s.status.toUpperCase() + ']' : '')).join(', ');
     const blok = [
       ...potong(a.jenis + (a.judul ? ': ' + a.judul : ''), R - x, 10.5, 'bold').map(t => [t, 10.5, 'bold']),
       ...[['Berlangsung', akhirTgl(a) > a.tanggal ? panjang(a.tanggal) + ' – ' + panjang(akhirTgl(a)) : ''], ['Pemilik', a.milik ? '' : a.pemilik_nama], ['Kolaborator', a.kolaborator.map(k => k.nama).join(', ')], ['Siswa', siswa], ['Kelas sasaran', a.kelas], ['Pihak terlibat', a.pihak], ['Tempat', a.tempat]].filter(p => p[1])

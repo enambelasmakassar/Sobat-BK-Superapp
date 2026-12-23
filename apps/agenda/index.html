@@ -227,7 +227,7 @@ function pilihHari(t) {
 }
 
 function kartu(a) {
-  const nama = a.siswa.map(s => inisial(s.nama) + (s.kelas ? ' (' + s.kelas + ')' : '')).join(', ');
+  const nama = a.siswa.map(s => inisial(s.nama) + (s.kelas ? ' (' + s.kelas + ')' : '') + (s.status ? ' [' + s.status.toUpperCase() + ']' : '')).join(', ');
   const i = data.indexOf(a), hr = t => format(t, { day: 'numeric', month: 'short' });
   const tim = [a.milik ? '' : 'Oleh ' + a.pemilik_nama, a.kolaborator.length ? 'Kolaborator: ' + a.kolaborator.map(k => k.nama).join(', ') : ''].filter(Boolean).join(' · ');
   return `<div class="kartu ${esc(a.status)}" data-i="${i}">
@@ -281,11 +281,12 @@ function gambar() {
 }
 
 function chips() {
-  $('chips').innerHTML = pilih.map((s, i) => `<span class="chip" data-i="${i}">${esc(s.nama)} ${esc(s.kelas)} ✕</span>`).join('');
+  $('chips').innerHTML = pilih.map((s, i) => `<span class="chip" data-i="${i}">${esc(s.nama)} ${esc(s.kelas)}${s.status ? ' <b>(' + esc(s.status) + ')</b>' : ''} ✕</span>`).join('');
 }
+const labelSiswa = s => s.nama_lengkap + ' — ' + s.kelas + ' — ' + s.nisn + (s.status_sekolah && s.status_sekolah !== 'Aktif' ? ' — ' + s.status_sekolah.toUpperCase() : '');
 function opsi() {
   $('opsi').innerHTML = siswa.filter(s => !$('kls').value || s.kelas === $('kls').value)
-    .map(s => `<option value="${esc(s.nama_lengkap + ' — ' + s.kelas + ' — ' + s.nisn)}">`).join('');
+    .map(s => `<option value="${esc(labelSiswa(s))}">`).join('');
 }
 function pilihanKolab(a) {
   const baca = !!a.id && !a.milik, ada = (a.kolaborator || []).map(k => k.username);
@@ -355,9 +356,9 @@ $('daftar').onclick = async e => {
 $('tutup').onclick = () => $('dlg').close();
 $('kls').onchange = opsi;
 $('cari').oninput = e => {
-  const s = siswa.find(x => e.target.value === x.nama_lengkap + ' — ' + x.kelas + ' — ' + x.nisn);
+  const s = siswa.find(x => e.target.value === labelSiswa(x));
   if (!s) return;
-  if (!pilih.some(p => p.nisn === s.nisn)) pilih.push({ nisn: s.nisn, nama: s.nama_lengkap, kelas: s.kelas });
+  if (!pilih.some(p => p.nisn === s.nisn)) pilih.push({ nisn: s.nisn, nama: s.nama_lengkap, kelas: s.kelas, status: s.status_sekolah === 'Aktif' ? '' : s.status_sekolah || '' });
   e.target.value = ''; chips();
 };
 $('chips').onclick = e => { const c = e.target.closest('.chip'); if (c && !(edit.id && !edit.milik)) { pilih.splice(c.dataset.i, 1); chips(); } };

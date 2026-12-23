@@ -174,14 +174,37 @@
             throw new Error('Jenis berkas tidak didukung. Pilih gambar atau PDF.');
         }
         // Unggah ke Google Drive (lewat server). Dipanggil HANYA saat tombol Simpan/Kirim ditekan.
-        async function unggahBerkas(b) {
+        async function unggahBerkas(b, privat = false) {
             try {
                 const base64 = await toBase64(b.blob);
-                const res = await fetch(GAS_API_URL, { method: 'POST', body: JSON.stringify({ action: 'upload', fileName: b.name, mimeType: b.mime, base64Data: base64.split(',')[1] }) });
+                const res = await fetch(GAS_API_URL, { method: 'POST', body: JSON.stringify({ action: 'upload', fileName: b.name, mimeType: b.mime, base64Data: base64.split(',')[1], privat }) });
                 const r = await res.json();
                 return r.status === 'success' ? { ok: true, url: r.url } : { ok: false, message: r.message || 'Gagal mengunggah berkas.' };
             } catch (e) { return { ok: false, message: 'Gagal terhubung ke penyimpanan. Periksa koneksi internet.' }; }
         }
+        // Lampiran privat: diambil lewat server (login diperiksa), lalu ditampilkan dari memori browser.
+        async function lihatBerkas(sheet, idValue) {
+            alertLoading('Membuka lampiran...');
+            try {
+                const res = await fetch(GAS_API_URL, { method: 'POST', body: JSON.stringify({ action: 'baca_berkas', sheet, idValue }) });
+                const r = await res.json();
+                if (r.status !== 'success') return alertError(r.message || 'Lampiran tidak dapat dibuka.');
+                let alamat = r.url;
+                if (r.data) {
+                    const byte = Uint8Array.from(atob(r.data), ch => ch.charCodeAt(0));
+                    alamat = URL.createObjectURL(new Blob([byte], { type: r.mime }));
+                }
+                const gambar = String(r.mime || '').startsWith('image/');
+                await Swal.fire({
+                    title: sheet === 'Izin' ? 'Surat Keterangan' : 'Bukti Foto Laporan',
+                    ...(gambar ? { imageUrl: alamat, imageAlt: 'Lampiran' }
+                               : { html: `<a href="${alamat}" target="_blank" rel="noopener" style="text-decoration:underline">Buka berkas</a>` }),
+                    confirmButtonText: 'Tutup', confirmButtonColor: '#1e3a8a'
+                });
+                if (r.data) URL.revokeObjectURL(alamat);
+            } catch (e) { alertError('Gagal membuka lampiran. Periksa koneksi internet.'); }
+        }
+
         // Tempel tautan manual (alternatif untuk PDF > 1 MB)
         function setLinkBerkas(col, v) {
             document.getElementById('hidden-' + col).value = (v || '').trim();
@@ -2702,18 +2725,10 @@
 					<!-- Foto Bukti (Preview Langsung) -->
 					${dj.url_bukti_foto ? `
 					<div class="mb-4">
-						<p class="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-2">Bukti Foto</p>
-						<div class="relative rounded-2xl overflow-hidden border border-slate-200 cursor-pointer group"
-							onclick="Swal.fire({imageUrl:'${fixDriveUrl(dj.url_bukti_foto)}',imageAlt:'Bukti Foto',title:'Bukti Foto Laporan',confirmButtonColor:'#1e3a8a',customClass:{popup:'rounded-3xl'}})">
-							<img src="${fixDriveUrl(dj.url_bukti_foto)}"
-								onerror="this.parentElement.innerHTML='<div class=\'p-4 text-center text-slate-400 text-xs\'>Gagal memuat foto</div>'"
-								class="w-full max-h-48 object-cover group-hover:opacity-90 transition">
-							<div class="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/20 transition flex items-center justify-center">
-								<div class="opacity-0 group-hover:opacity-100 transition bg-white/90 px-3 py-1.5 rounded-full text-xs font-bold text-slate-700 flex items-center gap-1">
-									<i class="ph-bold ph-magnifying-glass-plus"></i> Perbesar
-								</div>
-							</div>
-						</div>
+						<button type="button" data-id="${row.id_laporan}" onclick="lihatBerkas('Laporan', this.dataset.id)"
+							class="inline-flex items-center gap-2 bg-blue-50 text-blue-700 border border-blue-200 px-4 py-2.5 rounded-xl text-xs font-bold hover:bg-blue-100 transition">
+							<i class="ph-fill ph-image text-base"></i> Lihat Bukti Foto
+						</button>
 					</div>` : ''}
 
 					<!-- Tanggapan & Catatan (jika sudah ada) -->
@@ -4059,7 +4074,7 @@
 
 			alertLoading(laporFotoBerkas ? 'Mengunggah foto lalu mengirim laporan...' : 'Mengirim laporan...');
 			if (laporFotoBerkas) {
-				const up = await unggahBerkas(laporFotoBerkas);
+				const up = await unggahBerkas(laporFotoBerkas, true);
 				if (!up.ok) { alertError(up.message); return; }
 				fotoUrl = up.url;
 			}
@@ -5526,7 +5541,7 @@
 			const guruData = dataGuruBKAktif.find(g => g.username === guruTerpilih.value);
 			alertLoading(izinSuratBerkas ? 'Mengunggah surat lalu mengirim pengajuan...' : 'Mengirim pengajuan izin...');
 			if(izinSuratBerkas) {
-				const up = await unggahBerkas(izinSuratBerkas);
+				const up = await unggahBerkas(izinSuratBerkas, true);
 				if(!up.ok) { alertError(up.message); return; }
 				suratUrl = up.url;
 			}
@@ -5723,10 +5738,10 @@
 							<i class="ph-bold ph-chalkboard-teacher text-amber-400"></i> ${dj.nama_guru || '-'}
 						</span>
 						${dj.url_surat ? `
-						<a href="${dj.url_surat}" target="_blank"
+						<button type="button" data-id="${item.id_izin}" onclick="lihatBerkas('Izin', this.dataset.id)"
 							class="flex items-center gap-1 text-violet-400 hover:text-violet-300 transition">
 							<i class="ph-bold ph-file-text"></i> Lihat Surat
-						</a>` : ''}
+						</button>` : ''}
 					</div>
 
 					${dj.catatan_guru ? `
@@ -5825,11 +5840,11 @@
 					<!-- Surat (jika ada) -->
 					${dj.url_surat ? `
 					<div class="mb-4">
-						<a href="${dj.url_surat}" target="_blank"
+						<button type="button" data-id="${row.id_izin}" onclick="lihatBerkas('Izin', this.dataset.id)"
 							class="inline-flex items-center gap-2 bg-violet-50 text-violet-600 border border-violet-200 px-4 py-2.5 rounded-xl text-xs font-bold hover:bg-violet-100 transition">
 							<i class="ph-fill ph-file-text text-base"></i> Lihat Surat Keterangan
 							<i class="ph-bold ph-arrow-square-out text-xs"></i>
-						</a>
+						</button>
 					</div>` : ''}
 
 					<!-- Catatan Guru (jika sudah diproses) -->

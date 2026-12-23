@@ -475,7 +475,7 @@
 						<td><div class="fw-bold text-dark mb-1" style="font-size:0.95rem;">${namaHighlight} ${incompleteBadge}</div><small class="text-muted"><i class="fas fa-id-badge me-1"></i>${s.NISN} ${copyBtn}</small></td>
 						<td><span class="badge bg-light text-dark border border-secondary-subtle px-2 py-1">${s.Kelas}</span></td>
 						<td>${genderBadge}</td>
-						<td><span class="badge bg-success bg-opacity-10 text-success border border-success-subtle px-2 py-1"><i class="fas fa-circle me-1" style="font-size:0.5rem; vertical-align:middle;"></i>${s.Status_Sekolah}</span></td>
+						<td><span class="badge ${({Lulus:'bg-primary bg-opacity-10 text-primary',Keluar:'bg-danger bg-opacity-10 text-danger',Pindah:'bg-warning bg-opacity-10 text-warning'})[s.Status_Sekolah] || 'bg-success bg-opacity-10 text-success'} border px-2 py-1"><i class="fas fa-circle me-1" style="font-size:0.5rem; vertical-align:middle;"></i>${s.Status_Sekolah}</span></td>
 						<td class="text-center">
 							<div class="btn-group btn-group-sm shadow-sm">
 								<button class="btn btn-light text-primary border" title="Lihat Profil" onclick='viewDetailSiswa(${sStr})'><i class="fas fa-eye"></i></button>
@@ -500,7 +500,7 @@
 							<div class="d-flex flex-wrap gap-2 mt-2">
 								<span class="badge bg-light text-dark border border-secondary-subtle px-2 py-1">${s.Kelas}</span>
 								${genderBadge}
-								<span class="badge bg-success bg-opacity-10 text-success border border-success-subtle px-2 py-1">${s.Status_Sekolah}</span>
+								<span class="badge ${({Lulus:'bg-primary bg-opacity-10 text-primary',Keluar:'bg-danger bg-opacity-10 text-danger',Pindah:'bg-warning bg-opacity-10 text-warning'})[s.Status_Sekolah] || 'bg-success bg-opacity-10 text-success'} border px-2 py-1">${s.Status_Sekolah}</span>
 							</div>
 							<div class="sm-actions">
 								<button class="btn btn-sm btn-light text-primary border flex-fill" onclick='viewDetailSiswa(${sStr})'><i class="fas fa-eye"></i> Lihat</button>
@@ -979,6 +979,79 @@
             if(await Swal.fire({ title: 'Otorisasi Penghapusan', text:'Data terpilih akan dihapus permanen dari sistem. Anda yakin?', icon:'warning', showCancelButton:true, confirmButtonText: 'Ya, Hapus Data', confirmButtonColor: '#dc3545' }).then(r=>r.isConfirmed)) {
                 await postData('delete_student', { nisn }); loadAllStudents(); Toast.fire({ icon: 'success', title: 'Data Dihapus' });
             }
+        }
+
+        async function prosesKenaikan() {
+            if (!isAdmin()) return Swal.fire('Khusus Admin', 'Hanya admin yang dapat memproses kenaikan kelas.', 'info');
+            await loadAllStudents();
+            const aktif = (allStudentsData || []).filter(s => s.Status_Sekolah === 'Aktif' && s.Kelas);
+            const daftar = DROPDOWN_OPTIONS['Kelas'] || [];
+            const asal = [...new Set(aktif.map(s => s.Kelas))].sort(bhCmpKelas);
+            if (!asal.length) return Swal.fire('Kosong', 'Belum ada siswa aktif yang memiliki kelas.', 'info');
+            const rapi = k => String(k).trim().toUpperCase().replace(/^(\d+|[IVX]+)/, '').replace(/[\s.\-]/g, '');
+            const tebak = k => {
+                const t = bhTingkat(k);
+                if (t === 9 || t === 12) return 'LULUS';
+                return daftar.find(x => bhTingkat(x) === t + 1 && rapi(x) === rapi(k)) || '';
+            };
+            const baris = asal.map((k, i) => `<tr><td class="text-start">${bdEsc(k)} (${aktif.filter(s => s.Kelas === k).length})</td><td>
+                <select class="form-select form-select-sm kn-tujuan" data-i="${i}"><option value="">- pilih -</option>
+                ${[['LULUS', 'Lulus'], ['TETAP', 'Tetap (tidak diubah)'], ...daftar.map(x => [x, x])].map(([v, l]) =>
+                    `<option value="${bdEsc(v)}" ${v === tebak(k) ? 'selected' : ''}>${bdEsc(l)}</option>`).join('')}</select></td></tr>`).join('');
+            const isi = await Swal.fire({
+                title: 'Proses Kenaikan Kelas', width: 600, showCancelButton: true, confirmButtonText: 'Lihat Pratinjau', cancelButtonText: 'Batal',
+                html: `<input id="knTahun" class="form-control mb-2" placeholder="Tahun ajaran BARU, mis. 2027/2028">
+                    <div style="max-height:40vh;overflow:auto"><table class="table table-sm">${baris}</table></div>
+                    <textarea id="knTinggal" class="form-control" placeholder="NISN siswa TINGGAL KELAS (pisahkan dengan koma atau baris baru)"></textarea>`,
+                preConfirm: () => {
+                    const tahun = document.getElementById('knTahun').value.trim();
+                    const tinggal = document.getElementById('knTinggal').value.split(/[\s,;]+/).filter(Boolean);
+                    const peta = {};
+                    let belum = false;
+                    document.querySelectorAll('.kn-tujuan').forEach(el => {
+                        if (!el.value) belum = true;
+                        else if (el.value !== 'TETAP') peta[asal[el.dataset.i]] = el.value;
+                    });
+                    const asing = tinggal.filter(n => !aktif.some(s => String(s.NISN) === n));
+                    if (!/^\d{4}\/\d{4}$/.test(tahun)) return Swal.showValidationMessage('Isi tahun ajaran baru, mis. 2027/2028');
+                    if (belum) return Swal.showValidationMessage('Ada kelas yang belum dipilih tujuannya');
+                    if (asing.length) return Swal.showValidationMessage('NISN tidak ditemukan: ' + bdEsc(asing.join(', ')));
+                    return { tahun, peta, tinggal };
+                }
+            });
+            if (!isi.isConfirmed) return;
+            const d = isi.value;
+            const ringkas = asal.map(k => {
+                const n = aktif.filter(s => s.Kelas === k && !d.tinggal.includes(String(s.NISN))).length;
+                return `<li>${bdEsc(k)} → <b>${bdEsc(d.peta[k] || 'Tetap')}</b>: ${n} siswa</li>`;
+            }).join('');
+            const tahan = aktif.filter(s => d.tinggal.includes(String(s.NISN))).map(s => bdEsc(`${s.Nama_Lengkap} (${s.Kelas})`)).join(', ');
+            const ok = await Swal.fire({
+                title: `Pratinjau ${d.tahun}`, icon: 'warning', showCancelButton: true, confirmButtonText: 'Simpan', cancelButtonText: 'Batal',
+                html: `<ul class="text-start">${ringkas}</ul><p class="text-start">Tinggal kelas: ${tahan || 'tidak ada'}</p><p>Pastikan database sudah di-backup. Proses ini tidak punya tombol batalkan.</p>`
+            });
+            if (!ok.isConfirmed) return;
+            const res = await postData('proses_kenaikan', d);
+            if (!res || res.status !== 'success') return Swal.fire('Gagal', bdEsc((res && res.message) || 'Tidak ada data yang diubah'), 'error');
+            await Swal.fire('Selesai', `${res.naik} siswa pindah kelas, ${res.lulus} siswa lulus.`, 'success');
+            location.reload();
+        }
+
+        async function bulkUbahStatus() {
+            const nisn_list = [...new Set(Array.from(document.querySelectorAll('.student-checkbox:checked')).map(cb => cb.value))];
+            if (!nisn_list.length) return;
+            const pilih = await Swal.fire({
+                title: `Ubah status ${nisn_list.length} siswa`, input: 'select',
+                inputOptions: { Aktif: 'Aktif', Lulus: 'Lulus', Keluar: 'Keluar', Pindah: 'Pindah' },
+                inputPlaceholder: 'Pilih status', showCancelButton: true, confirmButtonText: 'Simpan', cancelButtonText: 'Batal',
+                inputValidator: v => v ? undefined : 'Pilih status dahulu'
+            });
+            if (!pilih.isConfirmed) return;
+            const res = await postData('set_status', { nisn_list, status_baru: pilih.value });
+            if (!res || res.status !== 'success') return Swal.fire('Gagal', (res && res.message) || 'Status belum tersimpan', 'error');
+            document.getElementById('selectAllStudent').checked = false; toggleSelectAllStudents();
+            Swal.fire('Berhasil', `${res.jumlah} siswa menjadi ${pilih.value}.`, 'success');
+            loadAllStudents();
         }
 
         async function bulkDeleteSiswa() {
@@ -1666,11 +1739,13 @@ function kopBiodata(doc, conf) {
             if(selected > 0) {
                 btnBulk.classList.remove('d-none');
                 btnEditKelas.classList.toggle('d-none', !isAdmin());
+                document.getElementById('btnBulkStatus').classList.toggle('d-none', !isAdmin());
                 btnDelete.classList.toggle('d-none', !isAdmin());
                 toggleFoto.classList.remove('d-none');
             } else {
                 btnBulk.classList.add('d-none');
                 btnEditKelas.classList.add('d-none');
+                document.getElementById('btnBulkStatus').classList.add('d-none');
                 btnDelete.classList.add('d-none');
                 toggleFoto.classList.add('d-none');
             }
@@ -1790,7 +1865,7 @@ function kopBiodata(doc, conf) {
         }
 
         // ==========================================
-        // MENU PENGATURAN: Data Sekolah, Kepala Sekolah/Madrasah, Identitas Guru BK
+        // MENU PENGATURAN: Data Sekolah, Kepala Sekolah/Madrasah (identitas Guru BK ada di menu Profil Saya)
         // ==========================================
         function loadPengaturanForm() {
             loadKelasList();
@@ -1807,8 +1882,6 @@ function kopBiodata(doc, conf) {
             // logo asli (disimpan terpisah) dipakai agar logo tunggal tidak hilang; fallback ke logo aktif
             setLogoForm('Kiri', conf.LOGO_KIRI_ASLI || conf.LOGO_KIRI || '');
             setLogoForm('Kanan', conf.LOGO_KANAN_ASLI || conf.LOGO_KANAN || '');
-            isiPilihanTahun(conf.TAHUN_PELAJARAN);
-            document.getElementById('cfgSemester').value = conf.SEMESTER || 'Ganjil';
 
             document.getElementById('cfgJenisKepala').value = conf.JENIS_KEPALA || 'Kepala Sekolah';
             document.getElementById('cfgKepsekNama').value = conf.KEPSEK_NAMA || '';
@@ -1819,13 +1892,6 @@ function kopBiodata(doc, conf) {
             document.getElementById('cfgKepsekGolongan').value = conf.KEPSEK_GOLONGAN || '';
             document.getElementById('cfgKepsekKelamin').value = conf.KEPSEK_KELAMIN || 'Laki-laki';
 
-            if (currentUser) {
-                document.getElementById('cfgBkNama').value = currentUser.nama || '';
-                document.getElementById('cfgBkStatusId').value = currentUser.status_id || 'NIP';
-                document.getElementById('cfgBkNip').value = currentUser.nip || '';
-                document.getElementById('cfgBkMapel').value = currentUser.mapel || '';
-                document.getElementById('cfgBkKelamin').value = currentUser.kelamin || 'Laki-laki';
-            }
         }
 
         async function refreshAppConfig() {
@@ -1836,27 +1902,109 @@ function kopBiodata(doc, conf) {
             }
         }
 
-        function isiPilihanTahun(terpilih) {
-            const daftar = [...(appConfig.tahunAjaran || [])];
-            if (terpilih && !daftar.includes(terpilih)) daftar.push(terpilih);
-            const el = document.getElementById('cfgTahunPelajaran');
-            el.replaceChildren(...daftar.sort().map(t => new Option(t, t)));
-            if (terpilih) el.value = terpilih;
-            tampilkanTahunAjaran();
+        // ============================================================
+        // PERIODE AKADEMIK (menu tersendiri, khusus admin)
+        // ============================================================
+        async function loadPeriode() {
+            tampilkanPeriode();
+            await refreshAppConfig();   // ambil data terbaru, barangkali diubah admin lain
+            tampilkanPeriode();
         }
 
-        function tampilkanTahunAjaran() {
-            const aktif = appConfig.config.TAHUN_PELAJARAN;
-            const smt = appConfig.config.SEMESTER || 'Ganjil';
-            document.getElementById('listTahunAjaran').replaceChildren(...[...(appConfig.tahunAjaran || [])].sort().reverse().map(t => {
+        // Periode yang lazim menurut tanggal hari ini (zona waktu sekolah)
+        function periodeSeharusnya() {
+            const zona = { WIB: 'Asia/Jakarta', WITA: 'Asia/Makassar', WIT: 'Asia/Jayapura' }[appConfig.config?.ZONA_WAKTU] || 'Asia/Jakarta';
+            const [th, bln] = new Intl.DateTimeFormat('en-CA', { timeZone: zona, year: 'numeric', month: '2-digit' }).format(new Date()).split('-').map(Number);
+            const awal = bln >= 7 ? th : th - 1;
+            return { tahun: awal + '/' + (awal + 1), semester: bln >= 7 ? 'Ganjil' : 'Genap' };
+        }
+
+        function tampilkanPeriode() {
+            const conf = appConfig.config || {};
+            const aktif = conf.TAHUN_PELAJARAN || '';
+            const smt = conf.SEMESTER || 'Ganjil';
+            document.getElementById('paTahun').textContent = aktif || 'Belum diatur';
+            document.getElementById('paSemester').textContent = 'Semester ' + smt;
+            document.getElementById('paBtnSemester').textContent = 'Ganti ke semester ' + (smt === 'Ganjil' ? 'Genap' : 'Ganjil');
+
+            const lazim = periodeSeharusnya();
+            const ingat = document.getElementById('paPengingat');
+            let pesan = '';
+            if (aktif && aktif < lazim.tahun) pesan = 'Menurut kalender, sekarang sudah tahun ajaran ' + lazim.tahun + '. Jalankan Proses Kenaikan Kelas bila kelas belum dinaikkan.';
+            else if (aktif === lazim.tahun && smt !== lazim.semester) pesan = 'Menurut kalender, sekarang semester ' + lazim.semester + ', tetapi yang aktif masih ' + smt + '. Periksa lalu ganti bila sudah waktunya.';
+            ingat.textContent = pesan;
+            ingat.classList.toggle('d-none', !pesan);
+
+            const daftar = [...(appConfig.tahunAjaran || [])].sort().reverse();
+            document.getElementById('listTahunAjaran').replaceChildren(...daftar.map(t => {
                 const li = document.createElement('li');
-                li.className = 'list-group-item d-flex justify-content-between align-items-center py-2 small';
-                const badge = document.createElement('span');
-                badge.className = 'badge ' + (t === aktif ? 'bg-success' : 'bg-secondary');
-                badge.textContent = t === aktif ? 'Aktif · ' + smt : 'Tidak Aktif';
-                li.append(t, badge);
+                li.className = 'list-group-item d-flex justify-content-between align-items-center gap-2 flex-wrap';
+                const nama = document.createElement('span');
+                nama.className = 'fw-bold';
+                nama.textContent = t;
+                const aksi = document.createElement('span');
+                aksi.className = 'd-flex gap-2';
+                if (t === aktif) {
+                    const lencana = document.createElement('span');
+                    lencana.className = 'badge bg-success';
+                    lencana.textContent = 'Aktif';
+                    aksi.append(lencana);
+                } else {
+                    [['Aktifkan', 'btn-outline-secondary', aktifkanTahunAjaran], ['Hapus', 'btn-outline-danger', hapusTahunAjaran]].forEach(([label, gaya, fn]) => {
+                        const b = document.createElement('button');
+                        b.type = 'button';
+                        b.className = 'btn btn-sm ' + gaya;
+                        b.textContent = label;
+                        b.onclick = () => fn(t);
+                        aksi.append(b);
+                    });
+                }
+                li.append(nama, aksi);
                 return li;
             }));
+        }
+
+        async function simpanPeriode(data, pesan) {
+            const res = await postData('update_config', { data });
+            if (!res) return;
+            if (res.status !== 'success') return Swal.fire('Gagal Menyimpan', res.message || 'Terjadi kesalahan', 'error');
+            Toast.fire({ icon: 'success', title: pesan });
+            await refreshAppConfig();
+            tampilkanPeriode();
+        }
+
+        async function gantiSemester() {
+            const baru = (appConfig.config.SEMESTER || 'Ganjil') === 'Ganjil' ? 'Genap' : 'Ganjil';
+            const ok = await Swal.fire({
+                icon: 'warning',
+                title: 'Ganti ke semester ' + baru + '?',
+                text: 'Perubahan ini langsung berlaku di semua aplikasi sekolah.',
+                input: 'checkbox',
+                inputPlaceholder: 'Rekap semester berjalan sudah selesai',
+                inputValidator: v => v ? undefined : 'Centang dulu kalau rekap sudah selesai',
+                showCancelButton: true, confirmButtonText: 'Ganti semester', cancelButtonText: 'Batal'
+            });
+            if (ok.isConfirmed) simpanPeriode({ SEMESTER: baru }, 'Semester diganti ke ' + baru);
+        }
+
+        async function aktifkanTahunAjaran(tahun) {
+            const ketik = await Swal.fire({
+                icon: 'warning',
+                title: 'Aktifkan ' + tahun + '?',
+                text: 'Kelas siswa TIDAK ikut berpindah. Untuk kenaikan kelas, batalkan dan pakai Proses Kenaikan Kelas. Ketik ' + tahun + ' untuk melanjutkan.',
+                input: 'text',
+                inputValidator: v => v.trim() === tahun ? undefined : 'Ketik persis: ' + tahun,
+                showCancelButton: true, confirmButtonText: 'Lanjut', cancelButtonText: 'Batal'
+            });
+            if (!ketik.isConfirmed) return;
+            const smt = await Swal.fire({
+                title: 'Semester untuk ' + tahun,
+                input: 'radio',
+                inputOptions: { Ganjil: 'Ganjil', Genap: 'Genap' },
+                inputValue: appConfig.config.SEMESTER || 'Ganjil',
+                showCancelButton: true, confirmButtonText: 'Aktifkan', cancelButtonText: 'Batal'
+            });
+            if (smt.isConfirmed) simpanPeriode({ TAHUN_PELAJARAN: tahun, SEMESTER: smt.value }, tahun + ' diaktifkan');
         }
 
         async function ubahDaftarTahun(action, tahun, pesan) {
@@ -1865,7 +2013,7 @@ function kopBiodata(doc, conf) {
             if (res.status !== 'success') return Swal.fire('Gagal', res.message || 'Terjadi kesalahan', 'error');
             Toast.fire({ icon: 'success', title: pesan });
             await refreshAppConfig();
-            isiPilihanTahun(appConfig.config.TAHUN_PELAJARAN);
+            tampilkanPeriode();
             document.getElementById('cfgTahunBaru').value = '';
         }
 
@@ -1874,9 +2022,7 @@ function kopBiodata(doc, conf) {
             if (t) ubahDaftarTahun('add_tahun_ajaran', t, 'Tahun ajaran ditambahkan');
         }
 
-        async function hapusTahunAjaran() {
-            const t = document.getElementById('cfgTahunPelajaran').value;
-            if (!t) return;
+        async function hapusTahunAjaran(t) {
             const ok = await Swal.fire({ icon: 'warning', title: 'Hapus ' + t + '?', showCancelButton: true, confirmButtonText: 'Hapus', cancelButtonText: 'Batal' });
             if (ok.isConfirmed) ubahDaftarTahun('delete_tahun_ajaran', t, 'Tahun ajaran dihapus');
         }
@@ -2002,14 +2148,11 @@ async function submitPengaturanSekolah() {
                 ZONA_WAKTU: document.getElementById('cfgZonaWaktu').value,
                 LOGO_KIRI: document.getElementById('cfgLogoKiri').value.trim(),
                 LOGO_KANAN: document.getElementById('cfgLogoKanan').value.trim(),  // server hanya mengaktifkan bila keduanya terisi
-                TAHUN_PELAJARAN: document.getElementById('cfgTahunPelajaran').value.trim(),
-                SEMESTER: document.getElementById('cfgSemester').value,
             };
             const res = await postData('update_config', { data });
             if (res && res.status === 'success') {
                 Toast.fire({ icon: 'success', title: 'Pengaturan sekolah tersimpan' });
                 await refreshAppConfig();
-                tampilkanTahunAjaran();
             } else if (res) {
                 Swal.fire('Gagal Menyimpan', res.message || 'Terjadi kesalahan', 'error');
             }
@@ -2082,10 +2225,11 @@ async function submitPengaturanSekolah() {
             if (passwordBaru) data.password = passwordBaru; // username TIDAK PERNAH dikirim/diubah dari form ini
             const res = await postData('update_guru_profile', { username: currentUser.username, data });
             if (res && res.status === 'success') {
-                Toast.fire({ icon: 'success', title: passwordBaru ? 'Identitas & password tersimpan' : 'Identitas Guru BK tersimpan' });
+                Toast.fire({ icon: 'success', title: passwordBaru ? 'Profil & password tersimpan' : 'Profil tersimpan' });
                 currentUser.nama = data.nama_guru; currentUser.nip = data.nip;
                 currentUser.status_id = data.status_id; currentUser.mapel = data.mapel;
                 currentUser.kelamin = data.kelamin;
+                if (data.profil && cacheProfilGuru) Object.assign(cacheProfilGuru.data, data.profil);
                 document.getElementById('guruNameDisplay').innerText = currentUser.nama;
                 document.getElementById('guruNipDisplay').innerText = `${data.status_id}: ${data.nip || '-'}`;
                 document.getElementById('cfgBkPasswordBaru').value = '';
@@ -2142,18 +2286,32 @@ async function submitPengaturanSekolah() {
             });
             if (!confirmResult.isConfirmed) return;
 
-            const res = await postData('bulk_add_students', { rows: importPreviewRows });
-            if (res && res.status === 'success') {
-                let detail = `${res.inserted} siswa berhasil ditambahkan, ${res.skipped} baris dilewati (kosong/NISN duplikat).`;
-                Swal.fire({ icon: 'success', title: 'Import Selesai', text: detail });
+            // Dikirim bertahap per 200 baris supaya file sebesar apa pun bisa diproses.
+            const semua = importPreviewRows, total = semua.length, tombol = document.getElementById('btnProcessImport');
+            tombol.disabled = true;
+            let masuk = 0, lewat = 0, selesai = 0, gagal = '';
+            const pesan = [];
+            Swal.fire({ title: 'Mengimpor...', text: `0 dari ${total} baris`, allowOutsideClick: false, allowEscapeKey: false, didOpen: () => Swal.showLoading() });
+            while (selesai < total) {
+                const bagian = semua.slice(selesai, selesai + 200);
+                const res = await postData('bulk_add_students', { rows: bagian }, true);
+                if (!res || res.status !== 'success') { gagal = (res && res.message) || 'Server tidak merespons'; break; }
+                masuk += res.inserted; lewat += res.skipped; selesai += bagian.length;
+                pesan.push(...(res.errors || []));
+                if (Swal.getHtmlContainer()) Swal.getHtmlContainer().textContent = `${selesai} dari ${total} baris`;
+            }
+            const detail = `${masuk} siswa berhasil ditambahkan, ${lewat} baris dilewati.` +
+                (gagal ? ` Terhenti setelah ${selesai} dari ${total} baris: ${gagal}. Klik proses lagi untuk melanjutkan; NISN yang sudah masuk akan dilewati.` : '');
+            const daftarLewat = pesan.slice(0, 200).map(e => bdEsc(e)).join('<br>');
+            Swal.fire({ icon: gagal || lewat ? 'warning' : 'success', title: gagal ? 'Import Terhenti' : 'Import Selesai',
+                html: bdEsc(detail) + (daftarLewat ? `<div class="text-start small mt-2" style="max-height:30vh;overflow:auto">${daftarLewat}</div>` : '') });
+            if (gagal) tombol.disabled = false;
+            else {
                 importPreviewRows = [];
                 document.getElementById('importFileInput').value = '';
                 document.getElementById('importPreviewInfo').innerHTML = '';
-                document.getElementById('btnProcessImport').disabled = true;
-                loadAllStudents();
-            } else if (res) {
-                Swal.fire('Import Gagal', res.message || 'Terjadi kesalahan pada server', 'error');
             }
+            loadAllStudents();
         }
 
         // ==========================================
@@ -2340,6 +2498,27 @@ async function submitPengaturanSekolah() {
             const urutanVal = document.getElementById('kelasUrutan').value;
             const data = { nama_kelas: namaKelas };
             if (urutanVal !== '') data.urutan = parseInt(urutanVal);
+
+            // Peringatan sebelum nama kelas diganti
+            if (id) {
+                const daftar = await postData('get_kelas_list', {}, true);
+                const lama = daftar && daftar.status === 'success' && daftar.data.find(k => String(k.id) === id);
+                if (!lama) return Swal.fire('Gagal', 'Data kelas lama tidak bisa diperiksa. Coba lagi.', 'error');
+                if (lama.nama_kelas !== namaKelas) {
+                    const ok = await Swal.fire({
+                        title: 'Ganti nama kelas?', icon: 'warning', showCancelButton: true,
+                        confirmButtonText: 'Ya, Ganti Nama', cancelButtonText: 'Batal', confirmButtonColor: '#dc3545',
+                        html: `<p><b>${bdEsc(lama.nama_kelas)}</b> menjadi <b>${bdEsc(namaKelas)}</b></p>
+                            <ul class="text-start small">
+                            <li>${lama.jumlah_siswa} siswa di kelas ini ikut berganti nama kelas.</li>
+                            <li>Catatan lama di aplikasi lain bisa tetap memakai nama lama.</li>
+                            <li>Di tengah tahun ajaran, ganti nama hanya untuk membetulkan salah ketik.</li>
+                            <li>Ini <b>bukan</b> cara menaikkan kelas. Gunakan menu Proses Kenaikan Kelas.</li>
+                            </ul>`
+                    });
+                    if (!ok.isConfirmed) return;
+                }
+            }
 
             const res = id
                 ? await postData('update_kelas', { id: parseInt(id), data })
@@ -2589,20 +2768,45 @@ async function submitPengaturanSekolah() {
 // Profil tambahan Guru BK (dipakai Portal Layanan & Super App)
 const PROFIL_GURU = [['tempat_lahir','Tempat Lahir'],['tanggal_lahir','Tanggal Lahir','date'],['agama','Agama'],['alamat_lengkap','Alamat'],['no_wa','No. WA'],['email','Email','email'],['pendidikan_terakhir','Pendidikan Terakhir']];
 let profilGuruDimuat = false;
-document.getElementById('pills-pengaturan-tab').addEventListener('click', async () => {
-    profilGuruDimuat = false;
-    if (!document.getElementById('pg_agama')) document.getElementById('cfgBkMapel').closest('.row').insertAdjacentHTML('beforeend',
-        PROFIL_GURU.map(([k, l, t]) => `<div class="col-md-6"><label class="form-label small fw-bold text-muted">${l}</label><input type="${t || 'text'}" class="form-control bg-light" id="pg_${k}"></div>`).join(''));
-    if (!document.getElementById('pg_foto')) document.getElementById('cfgBkMapel').closest('.row').insertAdjacentHTML('beforeend',
-        `<div class="col-12"><label class="form-label small fw-bold text-muted">Foto Profil (otomatis dikecilkan, langsung tersimpan)</label><div class="d-flex align-items-center gap-3"><img id="pg_pratinjau" alt="" class="rounded-circle d-none" style="width:64px;height:64px;object-fit:cover"><input type="file" accept="image/*" class="form-control bg-light" id="pg_foto" onchange="unggahFotoGuru(this)"></div></div>`);
-    tampilFotoGuru('');
-    PROFIL_GURU.forEach(([k]) => document.getElementById('pg_' + k).value = '');
-    const res = await postData('get_profil_guru', { username: currentUser.username });
-    if (!res || res.status !== 'success') return;
-    PROFIL_GURU.forEach(([k]) => document.getElementById('pg_' + k).value = res.data[k] || '');
-    tampilFotoGuru(res.data.url_foto_profil);
+function loadProfilSaya() {
+    if (!currentUser) return;
+    document.getElementById('cfgBkNama').value = currentUser.nama || '';
+    document.getElementById('cfgBkStatusId').value = currentUser.status_id || 'NIP';
+    document.getElementById('cfgBkNip').value = currentUser.nip || '';
+    document.getElementById('cfgBkMapel').value = currentUser.mapel || '';
+    document.getElementById('cfgBkKelamin').value = currentUser.kelamin || 'Laki-laki';
+    tampilkanKartuProfil();
+}
+// Nama & nomor di kepala halaman dan contoh tanda tangan mengikuti isian
+function tampilkanKartuProfil() {
+    const nama = document.getElementById('cfgBkNama').value.trim() || '-';
+    const nomor = document.getElementById('cfgBkStatusId').value + ': ' + (document.getElementById('cfgBkNip').value.trim() || '-');
+    ['pfNama', 'pfTtdNama'].forEach(id => document.getElementById(id).textContent = nama);
+    ['pfNomor', 'pfTtdNomor'].forEach(id => document.getElementById(id).textContent = nomor);
+}
+document.getElementById('pills-profil').addEventListener('input', tampilkanKartuProfil);
+// Cache profil: diambil sekali per login (hanya di memori, hilang saat halaman ditutup/dimuat ulang)
+let cacheProfilGuru = null;   // { username, data }
+async function muatProfilGuru(paksa = false) {
+    const username = currentUser.username;
+    if (paksa || cacheProfilGuru?.username !== username) {
+        profilGuruDimuat = false;
+        tampilFotoGuru('');
+        PROFIL_GURU.forEach(([k]) => document.getElementById('pg_' + k).value = '');
+        const res = await postData('get_profil_guru', { username });
+        if (!res || res.status !== 'success') return false;
+        cacheProfilGuru = { username, data: res.data || {} };
+    }
+    PROFIL_GURU.forEach(([k]) => document.getElementById('pg_' + k).value = cacheProfilGuru.data[k] || '');
+    tampilFotoGuru(cacheProfilGuru.data.url_foto_profil);
     profilGuruDimuat = true;
-});
+    return true;
+}
+async function segarkanProfil() {
+    loadProfilSaya();
+    if (await muatProfilGuru(true)) Toast.fire({ icon: 'success', title: 'Data profil diperbarui' });
+}
+document.getElementById('pills-profil-tab').addEventListener('click', () => muatProfilGuru());
 
 function tampilFotoGuru(url) {
     const img = document.getElementById('pg_pratinjau');
@@ -2629,7 +2833,7 @@ async function unggahFotoGuru(input) {
     try {
         const foto = await kompresFoto(input.files[0]);
         const res = await postData('upload_foto_guru', { username: currentUser.username, foto });
-        if (res && res.status === 'success') { tampilFotoGuru(res.url); Toast.fire({ icon: 'success', title: 'Foto tersimpan' }); }
+        if (res && res.status === 'success') { if (cacheProfilGuru) cacheProfilGuru.data.url_foto_profil = res.url; tampilFotoGuru(res.url); Toast.fire({ icon: 'success', title: 'Foto tersimpan' }); }
         else if (res) Swal.fire('Gagal Mengunggah', res.message || 'Terjadi kesalahan', 'error');
     } catch (e) {
         Swal.fire('Foto tidak bisa dibaca', 'Gunakan foto berformat JPG atau PNG.', 'error');

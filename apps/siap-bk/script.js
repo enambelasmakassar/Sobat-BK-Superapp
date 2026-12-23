@@ -2501,7 +2501,8 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
             
             let sasaran = item['Nama_Siswa'] || item['Nama_Siswa_1'] || item['Anggota_Kelompok_Siswa'] || item['Sasaran_Layanan'] || item['Nama_Konsulti'] || '-';
             let kelas = item['Kelas'] || item['Kelas_1'] || '';
-            const sasaranKls = (kelas && kelas !== '-') ? `${sasaran} (Kelas ${kelas})` : sasaran;
+            const sasaranBertanda = Siswa.beri(sasaran, item, ' ');
+            const sasaranKls = (kelas && kelas !== '-') ? `${sasaranBertanda} (Kelas ${kelas})` : sasaranBertanda;
             
             const komponen = item['Komponen_Layanan'] || '-';
             const bidang = item['Bidang_Bimbingan'] || item['Bidang_Layanan'] || '-';
@@ -2594,6 +2595,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
             // OUTPUT DOKUMEN
             Swal.close();
             try { 
+                Siswa.catatan(doc);
                 const blob = doc.output('blob'); 
                 window.open(URL.createObjectURL(blob), '_blank'); 
             } catch (e) { 
@@ -2602,6 +2604,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
         }
 
         // --- PDF FUNCTION (UPDATED - BACK TO ORIGINAL WITH PRO STYLING) ---
+        const KOLOM_NAMA = /^(Nama_Siswa(_[12])?|Anggota_Kelompok_Siswa|Nama_Konsulti)$/;
         async function generatePDF(data, filename, isRecap, subTitle = "") {
             const { jsPDF } = window.jspdf;
             const orientation = isRecap ? 'landscape' : 'portrait';
@@ -2704,6 +2707,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                          const rowData = relevantKeys.map(h => {
                              let val = row[h] || '-';
                              if(h && h.includes('Tanggal')) val = formatTanggalIndo(val);
+                             if(KOLOM_NAMA.test(h)) val = Siswa.beri(val, row);
                              return val;
                          });
                          return [index + 1, ...rowData]; // index + 1 agar mulai dari angka 1
@@ -2799,6 +2803,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                 const bodyData = keys.map(key => {
                     let val = item[key] || '-';
                     if(key.includes('Tanggal')) val = formatTanggalIndo(val);
+                    if(KOLOM_NAMA.test(key)) val = Siswa.beri(val, item);
                     return [toProperCase(key.replace(/_/g, ' ')), String(val)];
                 });
 
@@ -2866,6 +2871,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
             }
 
             try { 
+                Siswa.catatan(doc);
                 const blob = doc.output('blob'); 
                 const blobURL = URL.createObjectURL(blob); 
                 window.open(blobURL, '_blank'); 
@@ -3179,7 +3185,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                             }
                             
                             // Cari kecocokan data dari metaData.siswa (Maksimal 10 nama)
-                            const matches = metaData.siswa.filter(s => s.nama.toLowerCase().includes(keyword)).slice(0, 10);
+                            const matches = Siswa.aktif().filter(s => s.nama.toLowerCase().includes(keyword)).slice(0, 10);
                             
                             if(matches.length === 0) {
                                 dropdown.innerHTML = `<div class="p-3 text-xs text-gray-500 dark:text-gray-400 text-center font-medium">Nama tidak ditemukan</div>`;
@@ -3350,7 +3356,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                         dropdown.innerHTML = '';
                         if(!keyword) { dropdown.classList.add('hidden'); return; }
                         
-                        const matches = metaData.siswa.filter(s => s.nama.toLowerCase().includes(keyword)).slice(0, 10);
+                        const matches = Siswa.aktif().filter(s => s.nama.toLowerCase().includes(keyword)).slice(0, 10);
                         if(matches.length === 0) {
                             dropdown.innerHTML = `<div class="p-3 text-xs text-gray-500 dark:text-gray-400 text-center">Nama tidak ditemukan</div>`;
                             dropdown.classList.remove('hidden'); return;
@@ -3880,6 +3886,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                 startY: currentY,
                 body: [
                     ['Nama Siswa', studentName],
+                    ...(siswa && !Siswa.masihAktif(siswa) ? [['Status', Siswa.cap(siswa).replace(/[()]/g, '')]] : []),
                     ['NISN', (siswa && siswa.nisn) || '-'],
                     ['Kelas', kelasSiswa],
                     ['Jenis Kelamin', jkSiswa], // Sekarang akan muncul teks lengkap
@@ -3986,6 +3993,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
 
             // OUTPUT PDF
             try { 
+                Siswa.catatan(doc);
                 const blob = doc.output('blob'); 
                 const blobURL = URL.createObjectURL(blob); 
                 window.open(blobURL, '_blank'); 
@@ -4276,6 +4284,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                             displaySasaran = (kelas && sasaran !== '-') ? `${sasaran}\n(Kls: ${kelas})` : sasaran;
                         }
                         
+                        displaySasaran = Siswa.beri(displaySasaran, item, ' ');
                         // Mencari kecocokan variabel inti laporan
                         let uraian = item['Topik_Layanan'] || item['Identifikasi_Masalah'] || item['Deskripsi_Kasus'] || item['Pokok_Masalah'] || item['Uraian_Topik'] || item['Deskripsi_Kegiatan'] || item['Deskripsi_Peristiwa'] || item['Tujuan_Kunjungan'] || item['Bentuk_Pelanggaran'] || item['Nama_Prestasi'] || item['Topik_Bahasan'] ||'-';
                         
@@ -4446,6 +4455,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
 
             // OUTPUT DOKUMEN
             try { 
+                Siswa.catatan(doc);
                 const blob = doc.output('blob'); 
                 window.open(URL.createObjectURL(blob), '_blank'); 
             } catch (e) { 
@@ -5381,7 +5391,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
 
                 const jumlahSiswaManual = filters.jumlahSiswaAsuh
                     ? `${filters.jumlahSiswaAsuh} Siswa`
-                    : `${(metaData.siswa || []).length} Siswa`;
+                    : `${Siswa.aktif().length} Siswa`;
 
                 const identitasData = [
                     { label: 'Nama Guru BK',         nilai: guruBK.nama || '-' },
@@ -5489,7 +5499,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                 const tengah = (w) => ({ cellWidth: w, halign: 'center' });
 
                 // --- RINGKASAN ---
-                const jmlAsuh = Number(filters.jumlahSiswaAsuh) || (metaData.siswa || []).length;
+                const jmlAsuh = Number(filters.jumlahSiswaAsuh) || Siswa.aktif().length;
                 const stTotal = Object.values(rekapData.status).reduce((a, v) => a + v.total, 0);
                 const stSelesai = Object.values(rekapData.status).reduce((a, v) => a + v.selesai, 0);
                 const persen = (a, b) => b ? `${Math.round(a / b * 100)}%` : '-';
@@ -5759,6 +5769,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                 // TAMPILKAN FILE PDF (BUKA DI TAB BARU, BUKAN AUTO DOWNLOAD)
                 // =========================================================================
                 const namaFile = `Laporan_Akhir_BK_${filters.tahunAjar.replace('/','-')}_${filters.semester}.pdf`;
+                Siswa.catatan(doc);
                 const blob = doc.output('blob');
                 window.open(URL.createObjectURL(blob), '_blank');
                 Swal.close();
@@ -5974,6 +5985,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                 doc.setTextColor(0, 0, 0);
 
                 const namaFile = `Cover - ${data.judul.replace(/\n/g, ' ')} - ${textSemester} ${data.tahunAjar}.pdf`;
+                Siswa.catatan(doc);
                 const blob = doc.output('blob');
                 window.open(URL.createObjectURL(blob), '_blank');
                 Swal.close();
@@ -6116,6 +6128,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                     const nama = item['Nama_Siswa'] || '-';
                     listFiltered.push({
                         nama: nama,
+                        nisn: item['NISN'],
                         jk: getJK(nama),
                         kelas: item['Kelas'] || '-',
                         jenis: item['Jenis_Pelanggaran'] || 'Lainnya',
@@ -6355,7 +6368,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
             const bodyD = listData.map((p, i) => [
                 i + 1,
                 p.tanggal ? new Date(p.tanggal).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : '-',
-                p.nama,
+                Siswa.beri(p.nama, { Nama_Siswa: p.nama, Kelas: p.kelas, NISN: p.nisn }),
                 p.jk,
                 p.kelas,
                 p.jenis,
@@ -6411,12 +6424,12 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
             const pelMap = {};
             listData.forEach(p => {
                 const key = p.nama.toLowerCase() + "|" + p.kelas;
-                if (!pelMap[key]) pelMap[key] = { nama: p.nama, jk: p.jk, kelas: p.kelas, total: 0 };
+                if (!pelMap[key]) pelMap[key] = { nama: p.nama, nisn: p.nisn, jk: p.jk, kelas: p.kelas, total: 0 };
                 pelMap[key].total++;
             });
             const bodyE = Object.values(pelMap)
                 .sort((a, b) => b.total - a.total || a.nama.localeCompare(b.nama))
-                .map((p, i) => [i + 1, p.nama, p.jk, p.kelas, `${p.total} Kasus`]);
+                .map((p, i) => [i + 1, Siswa.beri(p.nama, { Nama_Siswa: p.nama, Kelas: p.kelas, NISN: p.nisn }), p.jk, p.kelas, `${p.total} Kasus`]);
 
             doc.autoTable({
                 startY: currentYE,
@@ -6464,6 +6477,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
 
             // --- OUTPUT DOKUMEN ---
             const namaFile = `Laporan_Pelanggaran_${filters.tahunAjar.replace('/', '-')}_${filters.semester}.pdf`;
+            Siswa.catatan(doc);
             const blob = doc.output('blob');
             window.open(URL.createObjectURL(blob), '_blank');
 
@@ -6607,6 +6621,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                     const nama = item['Nama_Siswa'] || '-';
                     listFiltered.push({
                         nama: nama,
+                        nisn: item['NISN'],
                         jk: getJK(nama),
                         kelas: item['Kelas'] || '-',
                         namaPrestasi: item['Nama_Prestasi'] || '-',
@@ -6847,7 +6862,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
             const bodyD = listData.map((p, i) => [
                 i + 1,
                 p.tanggal ? new Date(p.tanggal).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : '-',
-                p.nama,
+                Siswa.beri(p.nama, { Nama_Siswa: p.nama, Kelas: p.kelas, NISN: p.nisn }),
                 p.jk,
                 p.kelas,
                 p.namaPrestasi,
@@ -6894,12 +6909,12 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
             const presMap = {};
             listData.forEach(p => {
                 const key = p.nama.toLowerCase() + "|" + p.kelas;
-                if (!presMap[key]) presMap[key] = { nama: p.nama, jk: p.jk, kelas: p.kelas, total: 0 };
+                if (!presMap[key]) presMap[key] = { nama: p.nama, nisn: p.nisn, jk: p.jk, kelas: p.kelas, total: 0 };
                 presMap[key].total++;
             });
             const bodyE = Object.values(presMap)
                 .sort((a, b) => b.total - a.total || a.nama.localeCompare(b.nama))
-                .map((p, i) => [i + 1, p.nama, p.jk, p.kelas, `${p.total} Prestasi`]);
+                .map((p, i) => [i + 1, Siswa.beri(p.nama, { Nama_Siswa: p.nama, Kelas: p.kelas, NISN: p.nisn }), p.jk, p.kelas, `${p.total} Prestasi`]);
 
             doc.autoTable({
                 startY: currentYE,
@@ -6946,6 +6961,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
 
             // --- OUTPUT DOKUMEN ---
             const namaFile = `Laporan_Prestasi_${filters.tahunAjar.replace('/', '-')}_${filters.semester}.pdf`;
+            Siswa.catatan(doc);
             const blob = doc.output('blob');
             window.open(URL.createObjectURL(blob), '_blank');
 
@@ -7421,7 +7437,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                 if(!pelMap[key]) pelMap[key] = { nama: p[0], jk: p[1], kelas: p[2], total: 0 };
                 pelMap[key].total++;
             });
-            const bodyPelanggaran = Object.values(pelMap).sort((a,b) => b.total - a.total).map((p, i) => [i + 1, p.nama, p.jk, p.kelas, `${p.total} Kasus`]);
+            const bodyPelanggaran = Object.values(pelMap).sort((a,b) => b.total - a.total).map((p, i) => [i + 1, Siswa.beri(p.nama, { Nama_Siswa: p.nama, Kelas: p.kelas }), p.jk, p.kelas, `${p.total} Kasus`]);
 
             const presMap = {};
             statData.prestasi.list.forEach(p => {
@@ -7429,7 +7445,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                 if(!presMap[key]) presMap[key] = { nama: p[0], jk: p[1], kelas: p[2], total: 0 };
                 presMap[key].total++;
             });
-            const bodyPrestasi = Object.values(presMap).sort((a,b) => b.total - a.total).map((p, i) => [i + 1, p.nama, p.jk, p.kelas, `${p.total} Prestasi`]);
+            const bodyPrestasi = Object.values(presMap).sort((a,b) => b.total - a.total).map((p, i) => [i + 1, Siswa.beri(p.nama, { Nama_Siswa: p.nama, Kelas: p.kelas }), p.jk, p.kelas, `${p.total} Prestasi`]);
 
             // --- TABEL D.1: DAFTAR PELANGGARAN SISWA ---
             if(currentY > doc.internal.pageSize.getHeight() - 30) { doc.addPage(); currentY = 20; }
@@ -7628,6 +7644,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
 
             // OUTPUT DOKUMEN
             try { 
+                Siswa.catatan(doc);
                 const blob = doc.output('blob'); 
                 window.open(URL.createObjectURL(blob), '_blank'); 
             } catch (e) { 
@@ -7762,7 +7779,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                             ['2', 'Komponen Layanan', item['Komponen_Layanan'] || 'Layanan Responsif'],
                             ['3', 'Bidang Layanan', item['Bidang_Bimbingan'] || '-'],
                             ['4', 'Tahun Ajaran / Semester', `${item['Tahun_Ajar'] || s.tahun_ajar || '-'} / ${item['Semester'] || s.semester || '-'}`],
-                            ['5', 'Nama Konseli', `${item['Nama_Siswa'] || 'Siswa'} (Kelas ${item['Kelas'] || '-'})`],
+                            ['5', 'Nama Konseli', `${Siswa.beri(item['Nama_Siswa'] || 'Siswa', item, ' ')} (Kelas ${item['Kelas'] || '-'})`],
                             ['6', 'Topik / Pokok Masalah', masalah],
                             ['7', 'Pendekatan & Teknik', pendekatanTeknik], // Hasil Mikir AI Langsung Disuntik Kesini
                             ['8', 'Waktu & Tempat', `${item['Durasi'] || '1 x 45 Menit'} di Ruang BK`],
@@ -7842,6 +7859,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                     // -- OUTPUT --
                     Swal.close();
                     try { 
+                        Siswa.catatan(doc);
                         const blob = doc.output('blob'); 
                         window.open(URL.createObjectURL(blob), '_blank'); 
                     } catch (e) { 
@@ -7989,7 +8007,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                             ['4', 'Fungsi Layanan', 'Pemahaman dan Pencegahan'],
                             ['5', 'Topik / Materi', topik],
                             ['6', 'Tahun Ajaran / Semester', `${item['Tahun_Ajar'] || s.tahun_ajar || '-'} / ${item['Semester'] || s.semester || '-'}`],
-                            ['7', 'Sasaran / Anggota', anggota],
+                            ['7', 'Sasaran / Anggota', Siswa.beri(anggota, item, ' ')],
                             ['8', 'Waktu / Tempat', `${waktu} di ${tempat}`],
                             ['9', 'Tanggal Pelaksanaan', tglCetak]
                         ],
@@ -8060,6 +8078,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                     doc.text(`${SUPERAPP_NOID(currentUser.status_id, currentUser.nip || '-')}`, kananX, currentY + 5, { align: 'center' });
 
                     Swal.close();
+                    Siswa.catatan(doc);
                     try { window.open(URL.createObjectURL(doc.output('blob')), '_blank'); } catch (e) { doc.save(`RPL_BKP.pdf`); }
                 } else { Swal.close(); tampilkanPesanErrorAI(res?.message); }
             } catch (err) { Swal.close(); tampilkanPesanErrorAI("Sirkuit AI terputus."); }
@@ -8194,7 +8213,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                             ['4', 'Fungsi Layanan', 'Pengentasan dan Advokasi'],
                             ['5', 'Fokus Masalah', masalah],
                             ['6', 'Tahun Ajaran / Semester', `${item['Tahun_Ajar'] || s.tahun_ajar || '-'} / ${item['Semester'] || s.semester || '-'}`],
-                            ['7', 'Klien / Anggota Kelompok', anggota],
+                            ['7', 'Klien / Anggota Kelompok', Siswa.beri(anggota, item, ' ')],
                             ['8', 'Waktu / Tempat', `${waktu} di ${tempat}`],
                             ['9', 'Tanggal Pelaksanaan', tglCetak]
                         ],
@@ -8266,6 +8285,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                     doc.text(`${SUPERAPP_NOID(currentUser.status_id, currentUser.nip || '-')}`, kananX, currentY + 5, { align: 'center' });
 
                     Swal.close();
+                    Siswa.catatan(doc);
                     try { window.open(URL.createObjectURL(doc.output('blob')), '_blank'); } catch (e) { doc.save(`RPL_KKP.pdf`); }
                 } else { Swal.close(); tampilkanPesanErrorAI(res?.message); }
             } catch (err) { Swal.close(); tampilkanPesanErrorAI("Sirkuit AI terputus."); }
@@ -8373,7 +8393,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                             ['3', 'Bidang Layanan', bidangLayanan],
                             ['4', 'Tahun Ajaran / Semester', `${item['Tahun_Ajar'] || s.tahun_ajar || '-'} / ${item['Semester'] || s.semester || '-'}`],
                             ['5', 'Kasus yang Dibahas', kasus],
-                            ['6', 'Nama Siswa (Kasus)', `${siswa} (Kelas ${item['Kelas'] || '-'})`],
+                            ['6', 'Nama Siswa (Kasus)', `${Siswa.beri(siswa, item, ' ')} (Kelas ${item['Kelas'] || '-'})`],
                             ['7', 'Pihak Terlibat', pihak],
                             ['8', 'Waktu / Tempat', `${item['Durasi'] || '1x45 Menit'} di ${item['Tempat_Pertemuan'] || 'Ruang Rapat / BK'}`],
                             ['9', 'Tanggal Pelaksanaan', tglCetak]
@@ -8428,6 +8448,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                     doc.text(`${SUPERAPP_NOID(currentUser.status_id, currentUser.nip || '-')}`, kananX, currentY + 5, { align: 'center' });
 
                     Swal.close();
+                    Siswa.catatan(doc);
                     try { window.open(URL.createObjectURL(doc.output('blob')), '_blank'); } catch (e) { doc.save(`Konferensi_${siswa}.pdf`); }
                 } else { Swal.close(); tampilkanPesanErrorAI(res?.message); }
             } catch (err) { Swal.close(); tampilkanPesanErrorAI("Sirkuit AI terputus."); }
@@ -9063,7 +9084,9 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
 				Swal.fire({ title: 'Menyusun Laporan...', text: 'Memilah data siswa dan merekap layanan kelas.', allowOutsideClick: false, didOpen: () => { Swal.showLoading(); } });
 
 				// 1. DATA MASTER SISWA KELAS (BAGIAN A)
-				let dataSiswaKelas = metaData.siswa.filter(s => s.kelas && String(s.kelas).replace(/\s+/g, '').toUpperCase() === targetKelas.replace(/\s+/g, '').toUpperCase());
+				const daftarSiswaTahun = await Siswa.roster(tahunAjarLaporan);
+				if (!daftarSiswaTahun) return;
+				let dataSiswaKelas = daftarSiswaTahun.filter(s => s.kelas && String(s.kelas).replace(/\s+/g, '').toUpperCase() === targetKelas.replace(/\s+/g, '').toUpperCase());
 				dataSiswaKelas.sort((a, b) => (a.nama || '').localeCompare(b.nama || ''));
 				
 				const hitungLayananSiswa = {};
@@ -9206,7 +9229,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
 				let dataBagianA = dataSiswaKelas.map((siswa, i) => {
 					let kelaminLengkap = (siswa.kelamin || siswa.Jenis_Kelamin || '').toUpperCase().startsWith('P') ? 'P' : 'L';
 					let jumlahLayanan = hitungLayananSiswa[siswa.nama.toLowerCase()] || 0;
-					return [i + 1, siswa.nama || '-', siswa.nisn || '-', kelaminLengkap, `${jumlahLayanan}`, '']; 
+					return [i + 1, [siswa.nama || '-', Siswa.cap(siswa)].filter(Boolean).join('\n'), siswa.nisn || '-', kelaminLengkap, `${jumlahLayanan}`, '']; 
 				});
 
 				// Hitung Total Seluruh Layanan
@@ -9270,6 +9293,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
 						? rkp.siswa.filter(n => n && n.trim())
 						: (rkp.siswa ? String(rkp.siswa).split(',').map(n => n.trim()).filter(Boolean) : []);
 
+					siswaArr.forEach((n, i) => siswaArr[i] = Siswa.beri(n, { Nama_Siswa: n, Kelas: targetKelas }, ' '));
 					let siswaFormatted = '';
 					if (siswaArr.length === 0) {
 						siswaFormatted = '-';
@@ -9379,7 +9403,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
 						margin: { left: 15, right: 15 }
 					});
 
-					const barisDaftarPrestasi = prestasiKelas.map((r, i) => [i + 1, r.tanggal, (r.siswa || []).join(', ') || '-', r.namaPrestasi, r.tingkat]);
+					const barisDaftarPrestasi = prestasiKelas.map((r, i) => [i + 1, r.tanggal, (r.siswa || []).map(n => Siswa.beri(n, { Nama_Siswa: n, Kelas: targetKelas }, ' ')).join(', ') || '-', r.namaPrestasi, r.tingkat]);
 					doc.autoTable({
 						startY: doc.lastAutoTable.finalY + 5,
 						head: [['No', 'Tanggal', 'Nama Siswa', 'Nama Prestasi', 'Tingkat']],
@@ -9416,6 +9440,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
 				Swal.close();
 				closeModalLaporanKelas();
 				try { 
+					Siswa.catatan(doc);
 					const blob = doc.output('blob'); 
 					window.open(URL.createObjectURL(blob), '_blank'); 
 				} catch (e) { 
@@ -9741,6 +9766,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
 			closeModalBukuSiswa();
 			
 			try { 
+				Siswa.catatan(doc);
 				const blob = doc.output('blob'); 
 				window.open(URL.createObjectURL(blob), '_blank'); 
 			} catch (e) { 
@@ -10315,6 +10341,8 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
 			}
 			
 			const selectedClasses = Array.from(selectedCheckboxes).map(cb => cb.value);
+			const siswaAsuh = await Siswa.roster(document.getElementById('selectTahunAjarAsuh')?.value);
+			if (!siswaAsuh) return;
 
 			Swal.fire({ title: 'Menyusun Daftar Siswa...', html: 'Menggabungkan data dan menghitung demografi.', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
 
@@ -10362,7 +10390,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
 			try {
 				const NAVY_G = [15, 30, 50], BIRU_G = [128, 160, 196], ABU_G = [232, 235, 240], REDUP_G = [100, 100, 100];
 				const dataGrafik = selectedClasses.map(kls => {
-					const daftar = metaData.siswa.filter(st => st.kelas && st.kelas.trim() === kls);
+					const daftar = siswaAsuh.filter(st => st.kelas && st.kelas.trim() === kls);
 					let l = 0, p = 0;
 					daftar.forEach(st => {
 						const g = String(st.kelamin || st.Jenis_Kelamin || '').toUpperCase();
@@ -10512,7 +10540,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
 				}
 
 				// Saring siswa khusus kelas ini dan urutkan abjad
-				let siswaKelasIni = metaData.siswa.filter(student => student.kelas && student.kelas.trim() === kelas);
+				let siswaKelasIni = siswaAsuh.filter(student => student.kelas && student.kelas.trim() === kelas);
 				siswaKelasIni.sort((a, b) => (a.nama || '').localeCompare(b.nama || ''));
 
 				// Hitung L/P kelas ini
@@ -10528,7 +10556,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
 					
 					grandTotalSiswa++;
 
-					return [i + 1, std.nisn || '-', std.nama || '-', jk, std.kelas || '-', '']; // Kolom Keterangan Kosong
+					return [i + 1, std.nisn || '-', [std.nama || '-', Siswa.cap(std)].filter(Boolean).join('\n'), jk, std.kelas || '-', '']; // Kolom Keterangan Kosong
 				});
 
 				// Cetak Judul Kelas di atas Tabel
@@ -10603,6 +10631,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
 			Swal.close();
 			closeModalSiswaAsuh();
 			try { 
+				Siswa.catatan(doc);
 				const blob = doc.output('blob'); 
 				window.open(URL.createObjectURL(blob), '_blank'); 
 			} catch (e) { 

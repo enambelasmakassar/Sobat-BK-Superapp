@@ -18,6 +18,24 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="validasi.css">
+<style>
+        .pa-aktif { border-left: 6px solid var(--color-green); }
+        .pa-tahun { font-size: clamp(2.2rem, 7vw, 3.5rem); font-weight: 800; line-height: 1.1; color: var(--text-dark); font-variant-numeric: tabular-nums; }
+        .pa-smt { font-size: 1.25rem; font-weight: 700; color: var(--color-green-hover); }
+        .pa-panduan { border-top: 4px solid var(--color-orange); color: var(--text-dark); }
+        .pf-kepala { display: flex; align-items: center; gap: 20px; padding: 24px; border-radius: 16px; color: #fff; border-bottom: 5px solid var(--color-orange); background: linear-gradient(135deg, #172554, #1e40af); }
+        .pf-foto { position: relative; flex: none; width: 112px; height: 112px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: rgba(255,255,255,.14); border: 4px solid #fff; font-size: 2.6rem; }
+        .pf-foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+        .pf-nama { min-width: 0; overflow-wrap: anywhere; }
+        .pf-nama h4 { font-weight: 800; margin-bottom: 2px; }
+        .pf-nama:has(#pg_foto:focus-visible) label { outline: 2px solid var(--color-orange); }
+        .pf-panduan { border-top: 4px solid var(--color-orange); color: var(--text-dark); }
+        .pf-panduan li { margin-bottom: 8px; }
+        .pf-ttd { text-align: center; font-size: .9rem; color: var(--text-dark); border: 1px dashed var(--border-color); border-radius: 8px; padding: 16px; overflow-wrap: anywhere; }
+        .pf-ruang { height: 56px; }
+        @media (max-width: 576px) { .pf-kepala { flex-direction: column; text-align: center; } }
+    </style>
 </head>
 <body>
 
@@ -109,9 +127,15 @@
                         <button class="nav-link active" id="pills-beranda-tab" data-bs-toggle="pill" data-bs-target="#pills-beranda" type="button" role="tab">
                             <span class="nav-ikon"><i class="fas fa-home"></i></span><span class="nav-teks">Beranda</span>
                         </button>
+                        <button class="nav-link admin-only" id="pills-periode-tab" data-bs-toggle="pill" data-bs-target="#pills-periode" type="button" role="tab" onclick="loadPeriode()">
+                            <span class="nav-ikon"><i class="fas fa-calendar-check"></i></span><span class="nav-teks">Periode Akademik</span>
+                        </button>
                         <button class="nav-link" id="pills-data-tab" data-bs-toggle="pill" data-bs-target="#pills-data" type="button" role="tab">
                             <span class="nav-ikon"><i class="fas fa-users"></i></span><span class="nav-teks">Data Peserta Didik</span>
                             <span class="badge bg-danger badge-inline" id="badgeBelumLengkap" style="display:none;" title="Siswa dengan data wajib belum lengkap">0</span>
+                        </button>
+                        <button class="nav-link" id="pills-riwayat-tab" data-bs-toggle="pill" data-bs-target="#pills-riwayat" type="button" role="tab" onclick="bukaRiwayat()">
+                            <span class="nav-ikon"><i class="fas fa-history"></i></span><span class="nav-teks">Riwayat Siswa</span>
                         </button>
                         <button class="nav-link admin-only" id="pills-req-tab" data-bs-toggle="pill" data-bs-target="#pills-req" type="button" role="tab" onclick="loadRequests()">
                             <span class="nav-ikon"><i class="fas fa-clipboard-check"></i></span><span class="nav-teks">Validasi Data</span>
@@ -125,13 +149,19 @@
                         <button class="nav-link" id="pills-bk-tab" data-bs-toggle="pill" data-bs-target="#pills-bk" type="button" role="tab" onclick="loadBkAccounts()">
                             <span class="nav-ikon"><i class="fas fa-user-shield"></i></span><span class="nav-teks">Data Guru BK</span>
                         </button>
+                        <button class="nav-link" id="pills-profil-tab" data-bs-toggle="pill" data-bs-target="#pills-profil" type="button" role="tab" onclick="loadProfilSaya()">
+                            <span class="nav-ikon"><i class="fas fa-id-badge"></i></span><span class="nav-teks">Profil Saya</span>
+                        </button>
 
                         <p class="sidebar-label admin-only">Pengelolaan</p>
                         <button class="nav-link admin-only" id="pills-kode-tab" data-bs-toggle="pill" data-bs-target="#pills-kode" type="button" role="tab" onclick="bukaKodeLogin()">
                             <span class="nav-ikon"><i class="fas fa-key"></i></span><span class="nav-teks">Kode Login</span>
                         </button>
-                        <button class="nav-link" id="pills-pengaturan-tab" data-bs-toggle="pill" data-bs-target="#pills-pengaturan" type="button" role="tab" onclick="loadPengaturanForm()">
+                        <button class="nav-link admin-only" id="pills-pengaturan-tab" data-bs-toggle="pill" data-bs-target="#pills-pengaturan" type="button" role="tab" onclick="loadPengaturanForm()">
                             <span class="nav-ikon"><i class="fas fa-gear"></i></span><span class="nav-teks">Pengaturan</span>
+                        </button>
+                        <button class="nav-link admin-only" id="pills-naik-tab" data-bs-toggle="pill" data-bs-target="#pills-naik" type="button" role="tab">
+                            <span class="nav-ikon"><i class="fas fa-level-up-alt"></i></span><span class="nav-teks">Proses Kenaikan Kelas</span>
                         </button>
                     </div>
                 </div>
@@ -447,6 +477,7 @@
                                     <button id="btnBulkDelete" class="btn btn-outline-danger fw-bold d-none shadow-sm bg-white" onclick="bulkDeleteSiswa()">
                                         <i class="fas fa-trash me-2"></i>Hapus <span id="countSelectedDelete">0</span>
                                     </button>
+                                    <button id="btnBulkStatus" class="btn btn-outline-primary fw-bold d-none shadow-sm bg-white" onclick="bulkUbahStatus()"><i class="fas fa-user-check me-2"></i>Ubah Status</button>
                                     <button id="btnBulkEditKelas" class="btn btn-warning-custom fw-bold d-none shadow-sm" onclick="openBulkEditKelasModal()">
                                         <i class="fas fa-level-up-alt me-2"></i>Edit Kelas <span id="countSelectedKelas">0</span>
                                     </button>
@@ -503,6 +534,8 @@
                                 </div>
                             </div>
                         </div>
+
+                        <div class="tab-pane fade" id="pills-riwayat" role="tabpanel"></div>
 
                         <div class="tab-pane fade" id="pills-req" role="tabpanel">
                             <div class="card card-custom p-4">
@@ -633,6 +666,151 @@
                             </div>
                         </div>
 
+                        <div class="tab-pane fade" id="pills-naik" role="tabpanel">
+                            <div class="card card-custom p-4 mb-3">
+                                <h6 class="fw-bold text-dark mb-3 border-bottom pb-2">Panduan Kenaikan Kelas</h6>
+                                <p class="small text-muted">Dipakai satu kali saat pergantian tahun ajaran. Semua kelas diproses serentak, jadi tidak perlu urut dari kelas tertinggi.</p>
+                                <ol class="small mb-3">
+                                    <li>Backup database. Proses ini tidak bisa dibatalkan.</li>
+                                    <li>Pastikan semua kelas tujuan sudah ada di Pengaturan, bagian kelas.</li>
+                                    <li>Siapkan NISN siswa yang tinggal kelas.</li>
+                                    <li>Jangan mengganti tahun ajaran di menu Periode Akademik lebih dulu. Tahun ajaran baru diisi di proses ini.</li>
+                                    <li>Klik tombol di bawah, pilih tujuan tiap kelas (atau Lulus), periksa pratinjau, lalu simpan.</li>
+                                    <li>Siswa lulus tidak perlu dihapus. Statusnya berubah menjadi Lulus dan riwayatnya tetap tersimpan.</li>
+                                </ol>
+                                <div><button class="btn btn-warning-custom fw-bold" onclick="prosesKenaikan()">Mulai Proses Kenaikan Kelas</button></div>
+                            </div>
+                            <div class="card card-custom p-4">
+                                <h6 class="fw-bold text-dark mb-3 border-bottom pb-2">Panduan Perpindahan Siswa dan Edit Kelas</h6>
+                                <ul class="small mb-0">
+                                    <li><b>Pindah rombel atau salah input kelas:</b> buka Data Peserta Didik, centang siswa, klik <b>Edit Kelas</b>.</li>
+                                    <li><b>Pindah sekolah atau keluar:</b> centang siswa, klik <b>Ubah Status</b>, pilih Pindah atau Keluar. Jangan dihapus.</li>
+                                    <li><b>Mengganti nama kelas:</b> lewat Pengaturan. Ini bukan cara menaikkan kelas.</li>
+                                </ul>
+                            </div>
+                        </div>
+
+                        <div class="tab-pane fade" id="pills-periode" role="tabpanel">
+                            <div class="card card-custom p-4 mb-3 pa-aktif">
+                                <div class="small text-muted">Periode yang sedang aktif</div>
+                                <div class="pa-tahun" id="paTahun">-</div>
+                                <div class="pa-smt" id="paSemester">-</div>
+                                <div class="alert alert-warning small mt-3 mb-0 d-none" id="paPengingat" role="status"></div>
+                            </div>
+
+                            <div class="row g-3">
+                                <div class="col-lg-7">
+                                    <div class="card card-custom p-4 mb-3">
+                                        <h6 class="fw-bold text-dark mb-2"><i class="fas fa-repeat me-2 text-muted"></i>Semester</h6>
+                                        <p class="small text-muted">Diganti dua kali setahun, setelah rekap semester yang berjalan selesai.</p>
+                                        <div><button type="button" class="btn btn-primary-custom fw-bold px-4" id="paBtnSemester" onclick="gantiSemester()">Ganti semester</button></div>
+                                    </div>
+                                    <div class="card card-custom p-4">
+                                        <h6 class="fw-bold text-dark mb-2"><i class="fas fa-calendar-days me-2 text-muted"></i>Daftar tahun ajaran</h6>
+                                        <p class="small text-muted">Menambah tahun hanya memasukkannya ke daftar. Periode aktif tidak berubah.</p>
+                                        <div class="input-group mb-2">
+                                            <input type="text" class="form-control bg-light" id="cfgTahunBaru" placeholder="mis. 2027/2028" maxlength="9" aria-label="Tahun ajaran baru">
+                                            <button type="button" class="btn btn-outline-secondary" onclick="tambahTahunAjaran()">Tambah</button>
+                                        </div>
+                                        <ul class="list-group" id="listTahunAjaran"></ul>
+                                    </div>
+                                </div>
+                                <div class="col-lg-5">
+                                    <div class="card card-custom p-4 pa-panduan">
+                                        <h6 class="fw-bold text-dark mb-3"><i class="fas fa-triangle-exclamation me-2 text-warning"></i>Baca dulu sebelum mengubah</h6>
+                                        <p class="small">Tahun ajaran dan semester di sini dipakai <b>semua aplikasi sekolah</b>. Salah pilih bisa membuat absen dan catatan layanan masuk ke periode yang keliru.</p>
+                                        <h6 class="small fw-bold mb-1">Kapan ganti semester?</h6>
+                                        <ul class="small">
+                                            <li><b>Ganjil</b>: Juli sampai Desember.</li>
+                                            <li><b>Genap</b>: Januari sampai Juni.</li>
+                                            <li>Selesaikan dan cetak rekap semester berjalan lebih dulu.</li>
+                                        </ul>
+                                        <h6 class="small fw-bold mb-1">Kapan ganti tahun ajaran?</h6>
+                                        <p class="small mb-2">Saat kenaikan kelas, <b>lewat Proses Kenaikan Kelas</b>. Tahun baru dan semester Ganjil langsung diaktifkan di sana.</p>
+                                        <div class="mb-3"><button type="button" class="btn btn-outline-secondary btn-sm" onclick="document.getElementById('pills-naik-tab').click()">Buka Proses Kenaikan Kelas</button></div>
+                                        <p class="small mb-0">Tombol <b>Aktifkan</b> pada daftar hanya untuk memperbaiki salah pilih. Tombol itu tidak memindahkan kelas siswa.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="tab-pane fade" id="pills-profil" role="tabpanel">
+                            <div class="pf-kepala mb-3">
+                                <div class="pf-foto">
+                                    <i class="fas fa-user" aria-hidden="true"></i>
+                                    <img id="pg_pratinjau" alt="Foto profil" class="d-none">
+                                </div>
+                                <div class="pf-nama">
+                                    <h4 id="pfNama">-</h4>
+                                    <div id="pfNomor">-</div>
+                                    <label class="btn btn-light btn-sm fw-bold mt-2" for="pg_foto"><i class="fas fa-camera me-1"></i>Ganti foto</label>
+                                    <button type="button" class="btn btn-outline-light btn-sm fw-bold mt-2" onclick="segarkanProfil()"><i class="fas fa-rotate me-1"></i>Muat ulang data</button>
+                                    <input type="file" accept="image/*" class="visually-hidden" id="pg_foto" onchange="unggahFotoGuru(this)">
+                                    <div class="small mt-1">Foto langsung tersimpan dan terlihat di Portal Layanan.</div>
+                                </div>
+                            </div>
+
+                            <div class="row g-3">
+                                <div class="col-xl-8">
+                                    <div class="card card-custom p-4 mb-3">
+                                        <h6 class="fw-bold text-dark mb-1"><i class="fas fa-file-signature me-2 text-muted"></i>Identitas di cetakan</h6>
+                                        <p class="small text-muted mb-3">Dipakai pada tanda tangan laporan dan surat. Tulis lengkap dengan gelar.</p>
+                                        <div class="row g-3">
+                                            <div class="col-12"><label class="form-label small fw-bold text-muted" for="cfgBkNama">Nama lengkap</label><input type="text" class="form-control bg-light" id="cfgBkNama" ></div>
+                                            <div class="col-12 small text-muted mt-1"><i class="fas fa-circle-info me-1"></i>Sebaiknya ejaan nama tidak diubah. Aplikasi lain bisa mencocokkan catatan lama dengan nama ini.</div>
+                                            <div class="col-md-4"><label class="form-label small fw-bold text-muted" for="cfgBkStatusId">Jenis nomor</label><select class="form-select bg-light" id="cfgBkStatusId"><option value="NIP">NIP</option><option value="NI PPPK">NI PPPK</option><option value="NUPTK">NUPTK</option><option value="NIY">NIY</option></select></div>
+                                            <div class="col-md-8"><label class="form-label small fw-bold text-muted" for="cfgBkNip">Nomor identitas</label><input type="text" class="form-control bg-light" id="cfgBkNip" ></div>
+                                            <div class="col-md-6"><label class="form-label small fw-bold text-muted" for="cfgBkKelamin">Jenis kelamin</label><select class="form-select bg-light" id="cfgBkKelamin"><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option></select></div>
+                                            <div class="col-md-6"><label class="form-label small fw-bold text-muted" for="cfgBkMapel">Mata pelajaran / bidang</label><input type="text" class="form-control bg-light" id="cfgBkMapel" ></div>
+                                        </div>
+                                    </div>
+                                    <div class="card card-custom p-4 mb-3">
+                                        <h6 class="fw-bold text-dark mb-1"><i class="fas fa-address-book me-2 text-muted"></i>Data pribadi dan kontak</h6>
+                                        <p class="small text-muted mb-3">Pendidikan terakhir terlihat di Portal Layanan. Tempat dan tanggal lahir, agama, alamat, No. WA, dan email tidak ditampilkan kepada siswa maupun pengunjung.</p>
+                                        <div class="row g-3">
+                                            <div class="col-md-6"><label class="form-label small fw-bold text-muted" for="pg_tempat_lahir">Tempat lahir</label><input type="text" class="form-control bg-light" id="pg_tempat_lahir" ></div>
+                                            <div class="col-md-6"><label class="form-label small fw-bold text-muted" for="pg_tanggal_lahir">Tanggal lahir</label><input type="date" class="form-control bg-light" id="pg_tanggal_lahir" ></div>
+                                            <div class="col-md-6"><label class="form-label small fw-bold text-muted" for="pg_agama">Agama</label><input type="text" class="form-control bg-light" id="pg_agama" ></div>
+                                            <div class="col-md-6"><label class="form-label small fw-bold text-muted" for="pg_pendidikan_terakhir">Pendidikan terakhir</label><input type="text" class="form-control bg-light" id="pg_pendidikan_terakhir" ></div>
+                                            <div class="col-12"><label class="form-label small fw-bold text-muted" for="pg_alamat_lengkap">Alamat</label><input type="text" class="form-control bg-light" id="pg_alamat_lengkap" ></div>
+                                            <div class="col-md-6"><label class="form-label small fw-bold text-muted" for="pg_no_wa">No. WA</label><input type="tel" class="form-control bg-light" id="pg_no_wa" ></div>
+                                            <div class="col-md-6"><label class="form-label small fw-bold text-muted" for="pg_email">Email</label><input type="email" class="form-control bg-light" id="pg_email" ></div>
+                                        </div>
+                                    </div>
+                                    <div class="card card-custom p-4 mb-3">
+                                        <h6 class="fw-bold text-dark mb-1"><i class="fas fa-key me-2 text-muted"></i>Ganti password</h6>
+                                        <p class="small text-muted mb-3">Kosongkan kalau tidak ingin diganti. Minimal 4 karakter; lebih panjang lebih aman. Jangan bagikan kepada siapa pun.</p>
+                                        <div class="row g-3">
+                                            <div class="col-md-6"><label class="form-label small fw-bold text-muted" for="cfgBkPasswordBaru">Password baru</label><input type="password" class="form-control bg-light" id="cfgBkPasswordBaru" autocomplete="new-password"></div>
+                                            <div class="col-md-6"><label class="form-label small fw-bold text-muted" for="cfgBkPasswordKonfirmasi">Ulangi password baru</label><input type="password" class="form-control bg-light" id="cfgBkPasswordKonfirmasi" autocomplete="new-password"></div>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn btn-primary-custom fw-bold px-4 py-2" onclick="submitPengaturanBK()"><i class="fas fa-save me-2"></i>Simpan profil</button>
+                                </div>
+                                <div class="col-xl-4 order-first order-xl-last">
+                                    <div class="card card-custom p-4 mb-3 pf-panduan">
+                                        <h6 class="fw-bold text-dark mb-3"><i class="fas fa-lightbulb me-2 text-warning"></i>Panduan mengisi</h6>
+                                        <ol class="small ps-3 mb-0">
+                                            <li>Periksa nama dan nomor identitas, karena keduanya muncul di cetakan.</li>
+                                            <li>Pilih jenis nomor yang sesuai: NIP, NI PPPK, NUPTK, atau NIY.</li>
+                                            <li>Pakai foto wajah yang jelas dan sopan. Siswa dan orang tua melihatnya.</li>
+                                            <li>Nama, jenis kelamin, pendidikan terakhir, dan foto terlihat oleh pengunjung Portal Layanan. Nomor identitas hanya terlihat oleh siswa dan orang tua yang sudah login.</li>
+                                            <li>Setelah mengubah isian, klik <b>Simpan profil</b>.</li>
+                                        </ol>
+                                    </div>
+                                    <div class="card card-custom p-4">
+                                        <div class="small text-muted mb-3">Contoh di tanda tangan cetakan</div>
+                                        <div class="pf-ttd">
+                                            <div>Guru Bimbingan dan Konseling,</div>
+                                            <div class="pf-ruang"></div>
+                                            <div class="fw-bold text-decoration-underline" id="pfTtdNama">-</div>
+                                            <div id="pfTtdNomor">-</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="tab-pane fade" id="pills-pengaturan" role="tabpanel">
 
                             <div class="row g-3">
@@ -709,25 +887,6 @@
                                                 </div>
                                                 <div class="small text-muted">Logo otomatis dikompres hingga di bawah 100 KB. Logo kiri dan kanan baru tampil di cetakan bila <b>keduanya</b> terisi.</div>
                                             </div>
-                                            <div class="col-md-6">
-                                                <label class="form-label small fw-bold text-muted">Tahun Pelajaran</label>
-                                                <div class="input-group">
-                                                    <select class="form-select bg-light" id="cfgTahunPelajaran"></select>
-                                                    <button type="button" class="btn btn-outline-danger" onclick="hapusTahunAjaran()" title="Hapus tahun terpilih"><i class="fas fa-trash"></i></button>
-                                                </div>
-                                                <div class="input-group mt-2">
-                                                    <input type="text" class="form-control bg-light" id="cfgTahunBaru" placeholder="Tahun baru, mis. 2027/2028">
-                                                    <button type="button" class="btn btn-outline-secondary" onclick="tambahTahunAjaran()">Tambah</button>
-                                                </div>
-                                                <ul class="list-group mt-2" id="listTahunAjaran"></ul>
-                                            </div>
-                                            <div class="col-md-6">
-                                                <label class="form-label small fw-bold text-muted">Semester</label>
-                                                <select class="form-select bg-light" id="cfgSemester">
-                                                    <option value="Ganjil">Ganjil</option>
-                                                    <option value="Genap">Genap</option>
-                                                </select>
-                                            </div>
                                         </div>
                                         <button class="btn btn-primary-custom fw-bold mt-3 align-self-start px-4" onclick="submitPengaturanSekolah()">
                                             <i class="fas fa-save me-2"></i>Simpan Identitas Sekolah
@@ -801,61 +960,10 @@
                                     </div>
                                 </div>
 
-                                <div class="col-lg-6">
-                                    <div class="card card-custom p-4 h-100">
-                                        <h6 class="fw-bold text-dark mb-3 border-bottom pb-2"><i class="fas fa-id-badge me-2 text-muted"></i>Identitas Guru BK (Akun Saya)</h6>
-                                        <div class="row g-3">
-                                            <div class="col-12">
-                                                <label class="form-label small fw-bold text-muted">Nama Lengkap (Jangan ubah nama)</label>
-                                                <input type="text" class="form-control bg-light" id="cfgBkNama">
-                                            </div>
-                                            <div class="col-md-5">
-                                                <label class="form-label small fw-bold text-muted">Status Identitas</label>
-                                                <select class="form-select bg-light" id="cfgBkStatusId">
-                                                    <option value="NIP">NIP</option>
-                                                    <option value="NI PPPK">NI PPPK</option>
-                                                    <option value="NUPTK">NUPTK</option>
-                                                    <option value="NIY">NIY</option>
-                                                </select>
-                                            </div>
-                                            <div class="col-md-7">
-                                                <label class="form-label small fw-bold text-muted">Nomor Identitas</label>
-                                                <input type="text" class="form-control bg-light" id="cfgBkNip" placeholder="Nomor sesuai status di atas">
-                                            </div>
-                                            <div class="col-md-6">
-                                                <label class="form-label small fw-bold text-muted">Jenis Kelamin</label>
-                                                <select class="form-select bg-light" id="cfgBkKelamin">
-                                                    <option value="Laki-laki">Laki-laki</option>
-                                                    <option value="Perempuan">Perempuan</option>
-                                                </select>
-                                            </div>
-                                            <div class="col-md-6">
-                                                <label class="form-label small fw-bold text-muted">Mata Pelajaran / Bidang</label>
-                                                <input type="text" class="form-control bg-light" id="cfgBkMapel">
-                                            </div>
-                                            <div class="col-12"><hr class="my-1"></div>
-                                            <div class="col-12">
-                                                <label class="form-label small fw-bold text-muted">
-                                                    <i class="fas fa-key me-1 text-muted"></i>Ganti Password
-                                                    <span class="fw-normal text-muted">(kosongkan kalau tidak mau diubah)</span>
-                                                </label>
-                                            </div>
-                                            <div class="col-md-6">
-                                                <input type="password" class="form-control bg-light" id="cfgBkPasswordBaru" placeholder="Password baru" autocomplete="new-password">
-                                            </div>
-                                            <div class="col-md-6">
-                                                <input type="password" class="form-control bg-light" id="cfgBkPasswordKonfirmasi" placeholder="Konfirmasi password baru" autocomplete="new-password">
-                                            </div>
-                                        </div>
-                                        <button class="btn btn-primary-custom fw-bold mt-3 align-self-start px-4" onclick="submitPengaturanBK()">
-                                            <i class="fas fa-save me-2"></i>Simpan Identitas Guru BK
-                                        </button>
-                                    </div>
-                                </div>
-
                                 <div class="col-lg-6 admin-only">
                                     <div class="card card-custom p-4 h-100">
-                                        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 border-bottom pb-2">
+                                        <div class="alert alert-warning small"><i class="fas fa-triangle-exclamation me-2"></i><b>Perhatian:</b> jangan mengganti nama kelas di tengah tahun ajaran, kecuali untuk membetulkan salah ketik. Siswa ikut berganti nama kelas, tetapi catatan lama di aplikasi lain bisa tetap memakai nama lama. Untuk naik kelas, gunakan menu <b>Proses Kenaikan Kelas</b>.</div>
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 border-bottom pb-2">
                                             <h6 class="fw-bold text-dark mb-0"><i class="fas fa-door-open me-2 text-muted"></i>Manajemen Kelas</h6>
                                             <button class="btn btn-success-custom btn-sm fw-bold shadow-sm" onclick="openAddKelasModal()">
                                                 <i class="fas fa-plus me-1"></i>Tambah Kelas
@@ -970,8 +1078,14 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body p-4 bg-light">
-                    <div class="alert alert-warning d-flex align-items-center small border-warning bg-white" id="editAlertSiswa">
-                        <i class="fas fa-exclamation-triangle me-2 text-warning"></i> Perubahan data memerlukan persetujuan di menu Validasi.
+                    <div class="alert alert-warning small border-warning bg-white" id="editAlertSiswa">
+                        <b><i class="fas fa-info-circle me-2 text-warning"></i>Panduan mengajukan perubahan</b>
+                        <ol class="mb-2 mt-2 ps-3">
+                            <li>Ubah hanya data yang salah atau belum lengkap, sesuai dokumen resmi (Kartu Keluarga, akta, atau ijazah).</li>
+                            <li>Periksa kembali ejaan, tanggal, dan nomor HP sebelum menekan <b>Simpan Perubahan</b>.</li>
+                            <li>Data bergembok hanya bisa diubah Guru BK. Sampaikan langsung jika ada yang keliru.</li>
+                        </ol>
+                        Data baru berubah setelah disetujui Guru BK. Selama menunggu, kamu belum bisa mengajukan lagi.
                     </div>
                     <form id="editForm" class="bg-white p-3 rounded border">
                         <div id="formEditContainer" class="row g-3"></div>
@@ -1037,7 +1151,7 @@
                 <div class="modal-body p-4">
                     <div class="alert alert-info d-flex align-items-start small border-info bg-white mb-3">
                         <i class="fas fa-circle-info me-2 mt-1 text-info"></i>
-                        <div><b>Panduan Kenaikan Kelas:</b> luluskan/hapus dulu data siswa di kelas akhir (kelas 9 atau 12), baru mulai naikkan dari kelas di bawahnya (kelas 8 atau 11, dan seterusnya) satu per satu secara berurutan dari kelas tertinggi ke terendah, supaya data siswa tidak tertimpa atau tercampur.</div>
+                        <div>Edit Kelas untuk pindah rombel atau membetulkan salah input. Untuk kenaikan kelas, gunakan menu <b>Proses Kenaikan Kelas</b>.</div>
                     </div>
                     <p class="small text-muted mb-3"><span id="promoteJumlahSiswa" class="fw-bold text-dark">0</span> siswa akan dipindahkan ke kelas berikut:</p>
                     <div id="promoteDaftarSiswa" class="border rounded p-2 bg-light mb-3 small" style="max-height: 180px; overflow-y: auto;"></div>
@@ -1255,6 +1369,8 @@
     <script src="../../shared/tanggal-cetak.js"></script>
     <script src="script.js"></script>
     <script src="kode.js"></script>
+    <script src="riwayat.js"></script>
+    <script src="validasi.js"></script>
     
 
 <script src="../../shared/sso.js" data-app="biodata"></script>

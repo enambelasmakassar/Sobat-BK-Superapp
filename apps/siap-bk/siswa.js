@@ -5,6 +5,46 @@
   const sah = s => { const v = String(s || '').trim(); return v && v !== '-' ? v : ''; };
   const semua = () => (typeof metaData !== 'undefined' && metaData && metaData.siswa) || [];
   const senama = nama => semua().filter(s => norm(s.nama) === norm(nama));
+  // Status Lulus / Pindah / Keluar: tidak ditawarkan untuk input baru, tetap ada di riwayat & cetakan
+  const masihAktif = s => !s.status || s.status === 'Aktif';
+  const tanda = s => masihAktif(s) ? '' : ` (${s.status})`;
+  const aktif = () => semua().filter(masihAktif);
+
+  // Tulisan status di cetakan: (LULUS), (PINDAH), (KELUAR). Siswa aktif tidak diberi tulisan.
+  let adaTanda = false;
+  const cap = s => { if (!s || masihAktif(s)) return ''; adaTanda = true; return `(${s.status.toUpperCase()})`; };
+  // Tempelkan tulisan status setelah setiap nama siswa di dalam teks
+  function beri(teks, item, sela) {
+    let hasil = String(teks ?? '');
+    const sudah = new Set();
+    daftar(item).forEach(e => {
+      const t = cap(temukan(e));
+      if (!t || sudah.has(e.nama)) return;
+      sudah.add(e.nama);
+      const pola = new RegExp('(^|[,:\\n]\\s*)(' + e.nama.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?=$|\\s*[,(\\[\\n])', 'g');
+      hasil = hasil.replace(pola, (m, depan, nama) => depan + nama + (sela || (hasil.trim() === nama ? '\n' : ' ')) + t);
+    });
+    return hasil;
+  }
+  // Keterangan di bawah halaman terakhir, hanya bila cetakan memuat tulisan status
+  function catatan(doc) {
+    if (!adaTanda) return;
+    adaTanda = false;
+    doc.setPage(doc.internal.getNumberOfPages());
+    doc.setFontSize(8); doc.setTextColor(0, 0, 0);
+    doc.text('Keterangan: (LULUS), (PINDAH), (KELUAR) = status siswa saat dokumen ini dicetak.', 15, doc.internal.pageSize.getHeight() - 5);
+  }
+
+  // Daftar siswa untuk cetakan per kelas. Tahun lalu diambil dari Riwayat Siswa. null = batal.
+  async function roster(tahun) {
+    if (!tahun || tahun === 'Semua' || tahun === metaData.sekolah?.tahun_ajar) return aktif();
+    const res = await apiCall({ action: 'rosterTahun', tahun });
+    if (res?.status === 'success' && res.data.length) return res.data;
+    await Swal.fire('Data kelas tidak tersedia', res?.status === 'success'
+      ? `Riwayat Siswa belum mencatat penghuni kelas tahun ajaran ${tahun}.`
+      : (res?.message || 'Riwayat kelas tidak bisa diambil.'), 'warning');
+    return null;
+  }
   const MAJEMUK = { Anggota_Kelompok_Siswa: 'NISN_Anggota', Nama_Siswa_1: 'NISN_1', Nama_Siswa_2: 'NISN_2' };
 
   function urai(teks, kelas, nisn) {
@@ -65,10 +105,11 @@
     MAJEMUK, daftar, temukan, cocok,
     ada: (item, target) => daftar(item).find(e => cocok(e, target)),
     kunci: e => { const s = temukan(e); return s && sah(s.nisn) ? 'n:' + s.nisn : norm(e.nama) + '|' + kls(e.kelas); },
-    pilih: (nama, nisn) => { const c = senama(nama); return c.find(s => nisn && String(s.nisn) === String(nisn)) || (c.length === 1 ? c[0] : null); },
-    label: s => `${s.nama} | ${s.kelas || '-'} | NISN ${s.nisn || '-'}`,
+    pilih: (nama, nisn) => { let c = senama(nama); if (!nisn && c.length > 1) c = c.filter(masihAktif); return c.find(s => nisn && String(s.nisn) === String(nisn)) || (c.length === 1 ? c[0] : null); },
+    masihAktif, tanda, cap, beri, catatan, aktif, roster,
+    label: s => `${s.nama} | ${s.kelas || '-'} | NISN ${s.nisn || '-'}${tanda(s)}`,
     dariLabel: v => {
-      const m = String(v || '').match(/^(.*?) \| (.*?) \| NISN (.*)$/);
+      const m = String(v || '').match(/^(.*?) \| (.*?) \| NISN (.*?)(?: \((?:Lulus|Pindah|Keluar)\))?$/);
       if (m) return semua().find(s => s.nama === m[1] && (String(s.nisn || '-') === m[3])) || null;
       const c = senama(v);
       return c.length === 1 ? c[0] : null;

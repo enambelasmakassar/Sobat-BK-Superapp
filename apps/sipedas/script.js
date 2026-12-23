@@ -6,7 +6,27 @@
         // VARIABEL GLOBAL UNTUK MENAMPUNG DATA
         let dataTahunAjar = [];
         let dataKelas = [];
-        let dataSemuaSiswa = [];
+        let dataSemuaSiswa = [];   // hanya siswa Aktif (input absen, dashboard)
+        let dataIndukSiswa = [];   // termasuk Lulus/Keluar/Pindah (laporan)
+        function pasangSiswa(data) {
+            dataIndukSiswa = data;
+            dataSemuaSiswa = data.filter(s => s.aktif !== false);
+        }
+        // Daftar siswa laporan diambil dari catatan absen pada periode itu, jadi kelasnya
+        // adalah kelas SAAT ITU dan alumni tetap muncul.
+        function siswaLaporan(idKelas, mulai, akhir) {
+            const kelasSaatItu = new Map();
+            dataSemuaAbsen.filter(r => r.nisn === 'JSON_DATA')
+                .map(r => ({ r, t: normalisasiTanggal(r.tanggal) }))
+                .filter(x => x.t >= mulai && x.t <= akhir && (idKelas === 'ALL' || x.r.id_kelas == idKelas))
+                .sort((a, b) => a.t.localeCompare(b.t))
+                .forEach(({ r }) => {
+                    try { JSON.parse(r.status).forEach(i => kelasSaatItu.set(String(i.nisn), r.id_kelas)); } catch (e) {}
+                });
+            const hasil = dataIndukSiswa.filter(s => kelasSaatItu.has(String(s.nisn)))
+                .map(s => ({ ...s, id_kelas: kelasSaatItu.get(String(s.nisn)) }));
+            return hasil.length ? hasil : dataSemuaSiswa.filter(s => idKelas === 'ALL' || s.id_kelas == idKelas);
+        }
         let dataSemuaAbsen = [];
         let userAktif = {};
 
@@ -317,7 +337,7 @@
 			if(resTA.success) dataTahunAjar = resTA.data.sort((a, b) =>
 				String(a.tahun_ajaran).localeCompare(String(b.tahun_ajaran)) || (a.semester === 'Ganjil' ? -1 : 1));
 			if(resKelas.success) dataKelas = resKelas.data;
-			if(resSiswa.success) dataSemuaSiswa = resSiswa.data;
+			if (resSiswa.success) pasangSiswa(resSiswa.data);
 			if(resAbsen.success) dataSemuaAbsen = resAbsen.data;
 
             const selTA = document.getElementById('sel-tahun-ajar');
@@ -566,7 +586,7 @@
         }
 
         function kirimWA(nisn) {
-            const siswa = dataSemuaSiswa.find(s => s.nisn == nisn);
+            const siswa = dataIndukSiswa.find(s => s.nisn == nisn);
             if(!siswa) return;
 
             let opsiNomor = '';
@@ -932,8 +952,7 @@
             const tbody = document.getElementById('tbody-rekap');
             tbody.innerHTML = '';
             
-            let siswaTampil = dataSemuaSiswa;
-            if(idKelas !== 'ALL') siswaTampil = dataSemuaSiswa.filter(s => s.id_kelas == idKelas);
+            let siswaTampil = siswaLaporan(idKelas, tglMulai, tglAkhir);
             siswaTampil = siswaTampil.sort((a, b) => a.nama_siswa.localeCompare(b.nama_siswa));
 
             siswaTampil.forEach(s => {
@@ -1270,7 +1289,7 @@
 		}
 
 		function gcHitungTren(idKelas, tglMulai, tglAkhir) {
-			const nisnTampil = new Set(dataSemuaSiswa.filter(x => idKelas === 'ALL' || x.id_kelas == idKelas).map(x => String(x.nisn)));
+			const nisnTampil = new Set(siswaLaporan(idKelas, tglMulai, tglAkhir).map(x => String(x.nisn)));
 			const tren = {};
 			dataSemuaAbsen.forEach(row => {
 				const tgl = normalisasiTanggal(row.tanggal);
@@ -1381,7 +1400,7 @@
 				['Kelas', 'Siswa', 'Absen'].map(n => fetchBackend('read', { sheetName: n })));
 			hideLoader();
 			if (resKelas.success) dataKelas = resKelas.data;
-			if (resSiswa.success) dataSemuaSiswa = resSiswa.data;
+			if (resSiswa.success) pasangSiswa(resSiswa.data);
 			if (resAbsen.success) dataSemuaAbsen = resAbsen.data;
 			if (!resKelas.success || !resSiswa.success || !resAbsen.success) {
 				Swal.fire('Info', 'Sebagian data gagal diperbarui. Coba lagi.', 'warning'); return;
@@ -1518,8 +1537,7 @@
 				} catch(e) {}
 			});
 
-			const siswaKelas = dataSemuaSiswa
-				.filter(s => s.id_kelas == idKelas)
+			const siswaKelas = siswaLaporan(idKelas, prefix + '-01', prefix + '-31')
 				.sort((a, b) => a.nama_siswa.localeCompare(b.nama_siswa));
 
 			let thTgl = '';
@@ -1624,9 +1642,7 @@
 			const namaKelas = kelasInfo ? kelasInfo.nama_kelas        : 'Semua Kelas';
 			const namaWali  = kelasInfo ? kelasInfo.nama_wali_kelas   : '';
 
-			let siswaTampil = idKelas === 'ALL'
-				? dataSemuaSiswa
-				: dataSemuaSiswa.filter(s => s.id_kelas == idKelas);
+			let siswaTampil = siswaLaporan(idKelas, tglMulai, tglAkhir);
 			siswaTampil = siswaTampil.sort((a, b) => a.nama_siswa.localeCompare(b.nama_siswa));
 
 			let baris = '';
@@ -1689,9 +1705,7 @@
 				Swal.fire('Info', 'Pilih rentang tanggal terlebih dahulu.', 'info'); return;
 			}
 
-			let siswaPilihan = idKelas === 'ALL'
-				? dataSemuaSiswa
-				: dataSemuaSiswa.filter(s => s.id_kelas == idKelas);
+			let siswaPilihan = siswaLaporan(idKelas, tglMulai, tglAkhir);
 
 			if (siswaPilihan.length === 0) {
 				Swal.fire('Info', 'Tidak ada siswa di kelas ini.', 'info'); return;
@@ -1972,7 +1986,7 @@
 		}
 
 		function kirimWAAlpa(nisn, jumlahAlpa, periode) {
-			const siswa = dataSemuaSiswa.find(s => s.nisn == nisn);
+			const siswa = dataIndukSiswa.find(s => s.nisn == nisn);
 			if (!siswa) return;
 
 			// Bangun opsi nomor HP
@@ -2402,7 +2416,7 @@
 			]).then(([resKelas, resSiswa, resAbsen]) => {
 				hideLoader();
 				if (resKelas.success) dataKelas = resKelas.data;
-				if (resSiswa.success) dataSemuaSiswa = resSiswa.data;
+				if (resSiswa.success) pasangSiswa(resSiswa.data);
 				if (resAbsen.success) dataSemuaAbsen = resAbsen.data;
 
 				refreshDashboard();
@@ -2584,7 +2598,7 @@
 			const pctHadir = total ? Math.round((h / total) * 100) : 0;
 			const warnaPct = pctHadir >= 80 ? '#2ecc71' : pctHadir >= 60 ? '#f39c12' : '#e74c3c';
 
-			const siswaData = dataSemuaSiswa.find(x => x.nisn == nisn);
+			const siswaData = dataIndukSiswa.find(x => x.nisn == nisn);
 			const kelasInfo = siswaData ? dataKelas.find(k => k.id_kelas == siswaData.id_kelas) : null;
 			const namaKelas = kelasInfo ? kelasInfo.nama_kelas : '-';
 			const kelamin   = siswaData?.kelamin || '-';
@@ -2691,7 +2705,7 @@
             const dataSekolah = await getDataSekolah();
             hideLoader();
 
-            const siswa     = dataSemuaSiswa.find(s => s.nisn == nisn);
+            const siswa     = dataIndukSiswa.find(s => s.nisn == nisn);
             if (!siswa) return;
             const kelasInfo = dataKelas.find(k => k.id_kelas == siswa.id_kelas);
             const namaKelas = kelasInfo ? kelasInfo.nama_kelas : '';
