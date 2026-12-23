@@ -1,4 +1,4 @@
-// Alamat & Kontak: tampil di Beranda saja, diisi Admin lewat menu sidebar.
+// Alamat & Kontak: tampil di atas footer, diisi Admin lewat menu sidebar.
 (function () {
   var HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"], ZONA = { WIB: 7, WITA: 8, WIT: 9 };
   var SOSIAL = [["instagram", "Instagram"], ["facebook", "Facebook"], ["youtube", "YouTube"], ["tiktok", "TikTok"]];
@@ -9,6 +9,7 @@
 .kt h3{margin:0 0 18px;text-align:center;font:700 22px 'Playfair Display',Georgia,serif;color:#f6e3a1}
 .kt-isi{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
 .kt iframe{width:100%;height:100%;min-height:240px;border:0;border-radius:16px;background:#e3eafb}
+.kt-peta{min-height:240px;width:100%;border:1.5px dashed #d4af37;border-radius:16px;background:#ffffff14;color:#fff;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer}
 .kt p{margin:0 0 14px;line-height:1.6;font-size:14px;overflow-wrap:anywhere}.kt b{color:#f6e3a1}
 .kt a{display:inline-block;margin:0 8px 8px 0;padding:9px 16px;border:1px solid #d4af37;border-radius:99px;color:#fff;font-size:13px;font-weight:700;text-decoration:none}
 .kt a.wa{background:#15803d;border-color:#15803d}.kt a:focus-visible{outline:3px solid #f59e0b}
@@ -33,15 +34,23 @@
 
   function tampil() {
     var lama = document.querySelector(".kt"); if (lama) lama.remove();
-    var beranda = document.getElementById("page-beranda");
+    var footer = document.querySelector("footer.ab-footer");
     var adaJam = HARI.some(function (_, i) { return data["buka" + i] && data["tutup" + i]; });
-    if (!beranda || !(data.alamat || data.wa || adaJam)) return;
+    if (!footer || !(data.alamat || data.wa || adaJam)) return;
     var s = el("section", "", "kt"), isi = el("div", "", "kt-isi"), info = el("div");
     s.append(el("h3", "Alamat dan Kontak"), isi);
     if (data.peta || data.alamat) {
-      var f = el("iframe"); f.title = "Peta lokasi sekolah"; f.loading = "lazy";
-      f.src = "https://maps.google.com/maps?output=embed&q=" + encodeURIComponent(data.peta || data.alamat);
-      isi.append(f);
+      // Peta baru dimuat setelah diklik, supaya cookie Google Maps tidak ikut saat halaman dibuka
+      var q = encodeURIComponent(data.peta || data.alamat);
+      var tombol = el("button", "📍 Tampilkan peta", "kt-peta");
+      tombol.type = "button";
+      tombol.onclick = function () {
+        var f = el("iframe"); f.title = "Peta lokasi sekolah";
+        f.src = "https://maps.google.com/maps?output=embed&q=" + q;
+        tombol.replaceWith(f);
+      };
+      isi.append(tombol);
+      if (!data.maps) info.append(link("Buka di Google Maps", "https://www.google.com/maps/search/?api=1&query=" + q));
     }
     isi.append(info);
     if (data.alamat) info.append(el("p", data.alamat));
@@ -58,7 +67,7 @@
       info.append(judul, tabel);
     }
     if (data.catatan) info.append(el("p", data.catatan));
-    beranda.append(s);
+    footer.before(s);
   }
 
   function muat() {
