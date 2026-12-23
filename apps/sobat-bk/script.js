@@ -6697,13 +6697,6 @@ function putarVideo(tombol, id) {
 			}, 300);
 		});
 		
-		if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js')
-                .then(reg => console.log('Service Worker terdaftar!', reg))
-                .catch(err => console.log('Service Worker gagal:', err));
-            });
-        }
 
 // ==========================================
 // SSO GURU: dibuka dari Super App -> masuk otomatis pakai token Ruang Data (tanpa password)
