@@ -3073,7 +3073,7 @@
 						<div class="text-[11px] text-slate-700 bg-slate-50 rounded-lg p-2 mt-1 break-words">${rinci}</div>
 					</details>
 					<button onclick="toggleStatusPengguna('${id}', '${isAktif ? 'Nonaktif' : 'Aktif'}')" title="${isAktif ? 'Nonaktifkan' : 'Aktifkan'}" class="${tombol} ${isAktif ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600'}"><i class="ph-bold ${isAktif ? 'ph-prohibit' : 'ph-check-circle'}"></i></button>
-					${ortu ? `<button onclick="resetPinOrtu('${id}')" title="Reset PIN" class="${tombol} bg-blue-50 text-blue-600"><i class="ph-bold ph-key"></i></button>` : ''}
+					${`<button onclick="resetPinOrtu('${id}')" title="Reset PIN" class="${tombol} bg-blue-50 text-blue-600"><i class="ph-bold ph-key"></i></button>`}
 					<button onclick="hapusData('${id}')" title="Hapus" class="${tombol} bg-red-50 text-red-500"><i class="ph-bold ph-trash"></i></button>
 				</div>`;
 			}).join('');
@@ -3525,7 +3525,7 @@
 		}
 
 		async function resetPinOrtu(idPengguna) {
-			const k = await Swal.fire({ icon: 'question', title: 'Reset PIN?', text: 'PIN orang tua ini akan dihapus. Mereka bisa memasangnya lagi setelah masuk.', showCancelButton: true, confirmButtonText: 'Ya, Reset', cancelButtonText: 'Batal', confirmButtonColor: '#f59e0b', customClass: { popup: 'rounded-3xl' } });
+			const k = await Swal.fire({ icon: 'question', title: 'Reset PIN?', text: 'PIN akun ini akan dihapus. Pemilik akun wajib membuat PIN baru saat masuk.', showCancelButton: true, confirmButtonText: 'Ya, Reset', cancelButtonText: 'Batal', confirmButtonColor: '#f59e0b', customClass: { popup: 'rounded-3xl' } });
 			if(!k.isConfirmed) return;
 			alertLoading('Mereset PIN...');
 			try {
