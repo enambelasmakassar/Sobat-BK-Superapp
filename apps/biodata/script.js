@@ -2766,7 +2766,7 @@ async function submitPengaturanSekolah() {
 			}
 		});
 // Profil tambahan Guru BK (dipakai Portal Layanan & Super App)
-const PROFIL_GURU = [['tempat_lahir','Tempat Lahir'],['tanggal_lahir','Tanggal Lahir','date'],['agama','Agama'],['alamat_lengkap','Alamat'],['no_wa','No. WA'],['email','Email','email'],['pendidikan_terakhir','Pendidikan Terakhir']];
+const PROFIL_GURU = [['tempat_lahir','Tempat Lahir'],['tanggal_lahir','Tanggal Lahir','date'],['agama','Agama'],['alamat_lengkap','Alamat'],['no_wa','No. WA'],['email','Email','email'],['pendidikan_terakhir','Pendidikan Terakhir'],['deskripsi','Deskripsi']];
 let profilGuruDimuat = false;
 function loadProfilSaya() {
     if (!currentUser) return;

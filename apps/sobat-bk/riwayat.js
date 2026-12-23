@@ -30,21 +30,23 @@
 #rw .saring{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:16px 0 8px}#rw .saring label{margin:0;font-weight:700;color:#172554}#rw .saring :is(select,input){box-sizing:border-box;height:46px;text-align:left;letter-spacing:0;display:block;width:100%;margin-top:4px;padding:11px;font:inherit;font-size:16px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#172554}
 #rw .panduan{margin:16px 0 0;padding:12px 16px;border-radius:12px;background:#fef9c3;border:1px solid #fde047;color:#713f12;font-size:14px;font-weight:600;line-height:1.5}
 #rw .bar{height:8px;margin:3px 0 8px;border-radius:9px;background:#e2e8f0}#rw .bar u{display:block;height:100%;border-radius:9px;background:#2563eb}`;
-  // Warna biru navy & krem (hanya warna; isi dan susunan tidak berubah).
+  // Warna biru navy & putih, mengikuti website (hanya warna; isi dan susunan tidak berubah).
   css.textContent += `
-#rw{background:#f7f1e1}
-#rw .atas{background:#14225c;border-bottom-color:#c9a24b}#rw .kembali{background:#f7f1e1;color:#14225c}
-#rw :is(.rp,.rg,.item,.alat button,.hal button,.saring select,.saring input){background:#fffaf0}
-#rw :is(.rg,.item,.rp){border-color:#e6dcc0}#rw .rp{border-top:5px solid #c9a24b}
-#rw .item i{background:#14225c!important}#rw .item svg{stroke:#f7f1e1}
-#rw :is(.utama,.hal button.on){background:#14225c;color:#f7f1e1}#rw .lambang{fill:#14225c;stroke:#c9a24b}
-#rw :is(h4,.item b,.rp h4,.saring label){color:#14225c}#rw :is(.alat button,.hal button){color:#14225c;border-color:#d9cba3}
+#rw{background:#eef3fb}
+#rw .atas{background:#14225c;border-bottom-color:#f59e0b}#rw .kembali{background:#eef3fb;color:#14225c}
+#rw :is(.rp,.rg,.item,.alat button,.hal button,.saring select,.saring input){background:#ffffff}
+#rw :is(.rg,.item,.rp){border-color:#d5dff0}#rw .rp{border-top:5px solid #f59e0b}
+#rw .item i{background:#14225c!important}#rw .item svg{stroke:#eef3fb}
+#rw :is(.utama,.hal button.on){background:#14225c;color:#eef3fb}#rw .lambang{fill:#14225c;stroke:#f59e0b}
+#rw :is(h4,.item b,.rp h4,.saring label){color:#14225c}#rw :is(.alat button,.hal button){color:#14225c;border-color:#c3d0ec}
 #rw .tab button.on{color:#14225c;border-color:#14225c}#rw .kotak button:hover .item{border-color:#14225c}
-#rw :is(.status,.panduan){background:#efe3c2;border-color:#d9c48c;color:#14225c}#rw .bar u{background:#14225c}`;
+#rw :is(.status,.panduan){background:#e3eafb;border-color:#c3d0ec;color:#14225c}#rw .bar u{background:#14225c}`;
   css.textContent += `
-#rw .atas{margin:12px 0 0;padding:24px 22px;border:1px solid #c9a24b;border-radius:22px;outline:1px solid #c9a24b80;outline-offset:-7px;background:linear-gradient(135deg,#0b1440,#14225c 55%,#23357d);box-shadow:0 22px 40px -24px #0b1440}
-#rw .atas h3{font-family:'Playfair Display',Georgia,serif;font-style:italic;font-weight:600;font-size:24px;color:#fbf3dc}#rw .atas small{color:#e7cc85}
-#rw .kembali{background:transparent;color:#f3dfa6;border:1px solid #c9a24b;border-radius:99px}`;
+#rw .atas{margin:12px 0 0;padding:24px 22px;border:1px solid #f59e0b;border-radius:22px;outline:1px solid #f59e0b80;outline-offset:-7px;background:linear-gradient(135deg,#0b1440,#14225c 55%,#23357d);box-shadow:0 22px 40px -24px #0b1440}
+#rw .atas h3{font-family:'Playfair Display',Georgia,serif;font-style:italic;font-weight:600;font-size:24px;color:#ffffff}#rw .atas small{color:#fcd34d}
+#rw .kembali{background:transparent;color:#fcd34d;border:1px solid #f59e0b;border-radius:99px}`;
+  css.textContent += `
+#rw .dim{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;margin-top:10px;color:#14225c}#rw .item p{margin:10px 0 0;line-height:1.55}`;
   document.head.appendChild(css);
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); }
   function tgl(t) { var d = new Date(t); return t && !isNaN(d) ? d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }) : "-"; }
@@ -143,6 +145,7 @@
   function isiData(data) {
     var d = data.catatan, o = {};
     function baris(judul, t, status, tambahan) { return { judul: judul, t: t || "", status: status || "", tambahan: tambahan || "" }; }
+    function garis(nama, ket, pct) { return '<div class="dim"><strong>' + nama + "</strong><span>" + ket + '</span></div><div class="bar"><u style="width:' + Math.max(0, Math.min(100, Number(pct) || 0)) + '%"></u></div>'; }
     function layanan(r) { return baris(r.jenis, r.tanggal, "", esc([r.detail, r.guru].filter(Boolean).join(", "))); }
     MENU[0][1].forEach(function (m) {
       o[m[0]] = data.ajuan.filter(function (a) { return a.jenis === m[0]; }).map(function (a) { return baris(a.judul, a.t, a.status === "Masuk" ? "Terkirim" : a.status); });
@@ -152,9 +155,24 @@
     o.pelanggaran = d.layanan.filter(function (r) { return r.jenis === "Pelanggaran"; }).map(layanan);
     o.absen = d.absen.filter(function (a) { return String(a.status).toLowerCase() !== "hadir"; }).map(function (a) { return baris(a.status, a.tanggal); });
     o.sitaan = d.sitaan.map(function (b) { return baris(b.barang + " (" + b.jumlah + ")", b.tanggal, b.status); });
-    o.persona = Object.keys(d.persona).map(function (k) { return baris(d.persona[k], "", "", esc(k.replace(/_/g, " "))); });
+    // Persona Edu: semua skor tiap tes. Server lama (belum di-deploy) tetap memakai tampilan lama.
+    if (d.persona_lengkap) o.persona = d.persona_lengkap.map(function (t) {
+      var isi = t.dimensi.map(function (m) {
+        return garis(esc(m.label) + (m.dominan ? " ★" : ""), m.tingkat ? "Skor " + esc(m.skor) + ", " + esc(m.tingkat) : esc(m.skor) + " soal (" + esc(m.pct) + "%)", m.pct);
+      }).join("");
+      if (t.kategori) isi = "<p>Kategori keseluruhan: <strong>" + esc(t.kategori) + "</strong></p>" + isi;
+      if (t.dimensi.some(function (m) { return m.dominan; })) isi += "<p>★ Skor tertinggi</p>";
+      if (t.arti) isi += "<p><strong>Artinya:</strong> " + esc(t.arti) + "</p>";
+      if (t.saran) isi += "<p><strong>Saran:</strong> " + esc(t.saran) + "</p>";
+      return baris(t.nama, t.tanggal, "", isi);
+    });
+    else o.persona = Object.keys(d.persona).map(function (k) { return baris(d.persona[k], "", "", esc(k.replace(/_/g, " "))); });
+    // AUM: semua bidang, urut dari persentase tertinggi.
     if (d.aum) o.aum = d.aum.map(function (a) {
-      return baris("Hasil AUM", a.tanggal, "", a.bidang.map(function (b) { return esc(b.nama) + " " + esc(b.pct) + '%<div class="bar"><u style="width:' + Math.min(100, Number(b.pct) || 0) + '%"></u></div>'; }).join(""));
+      return baris("Hasil AUM", a.tanggal, "", a.bidang.slice().sort(function (p, q) { return q.pct - p.pct; }).map(function (b) {
+        var pct = Number(b.pct) || 0, ket = pct >= 60 ? "Tinggi (Prioritas)" : pct >= 30 ? "Sedang (Perhatian)" : "Rendah (Stabil)";
+        return garis(esc(b.nama), pct + "%" + (b.jumlah == null ? "" : ", " + esc(b.jumlah) + " masalah") + ", " + ket, pct);
+      }).join(""));
     });
     Object.keys(o).forEach(function (k) { o[k].sort(function (p, q) { return (Date.parse(q.t) || 0) - (Date.parse(p.t) || 0); }); });
     return o;
@@ -172,7 +190,7 @@
     pelanggaran: "Catatan pelanggaran. Bicarakan dengan Guru BK bila ada pertanyaan.",
     sitaan: "Barang yang dititipkan di sekolah dan statusnya.",
     persona: "Hasil tes untuk mengenali diri. Diskusikan dengan Guru BK.",
-    aum: "Hasil Angket Masalah. Makin panjang garisnya, makin perlu perhatian."
+    aum: "Persentase = jumlah masalah yang dijawab Ya dibanding jumlah soal di bidang itu. Bicarakan dengan Guru BK bila ada yang mengganggu."
   };
   function panduan(k) { return '<p class="panduan">' + PANDUAN[k] + "</p>"; }
   function gambar(data) {
