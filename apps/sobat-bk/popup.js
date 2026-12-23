@@ -6,7 +6,8 @@
 dialog::backdrop,.swal2-container.swal2-backdrop-show:not(.sb-latar),#iframe-modal,#crud-modal-overlay{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 #rw:has(form.rp){background:rgba(15,27,61,.55)!important;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 html.kunci-scroll,html.kunci-scroll body{overflow:hidden!important;overscroll-behavior:none}
-${POPUP}{overscroll-behavior:contain}`;
+${POPUP}{overscroll-behavior:contain}
+.swal2-container:not(:has(.swal2-html-container :is(input,select,textarea),.swal2-popup>:is(.swal2-input,.swal2-textarea,.swal2-select,.swal2-file)[style*="display: flex"])){-webkit-backdrop-filter:none!important;backdrop-filter:none!important}`;
   document.head.appendChild(css);
 
   var antre = false;

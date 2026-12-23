@@ -373,6 +373,24 @@
 			if(kosong) kosong.hidden = !q || ada > 0;
 		}
 
+// Video YouTube baru dimuat setelah diklik
+function thumbVideo(id) {
+	id = String(id).replace(/[^\w-]/g, '');
+	return `<button type="button" onclick="putarVideo(this,'${id}')" aria-label="Putar video"
+		class="absolute top-0 left-0 w-full h-full bg-slate-900 cursor-pointer">
+		<img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy" class="w-full h-full object-cover">
+		<span class="absolute inset-0 flex items-center justify-center"><span class="bg-red-600 text-white rounded-xl px-5 py-2">&#9654;</span></span>
+	</button>`;
+}
+function putarVideo(tombol, id) {
+	const f = document.createElement('iframe');
+	f.src = `https://www.youtube.com/embed/${id}?autoplay=1&rel=0`;
+	f.className = 'absolute top-0 left-0 w-full h-full border-none';
+	f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture';
+	f.allowFullscreen = true;
+	tombol.replaceWith(f);
+}
+
         function renderVideo(data) {
 			document.getElementById("video-container").innerHTML = data.map(v => {
 				let vidId = '';
@@ -384,14 +402,7 @@
 				return `
 				<div class="glass-card bg-white rounded-[2rem] overflow-hidden shadow-sm hover:shadow-xl transition border border-slate-100 group">
 					<div class="relative w-full rounded-t-[2rem] overflow-hidden" style="padding-top:56.25%;">
-						<iframe
-							src="https://www.youtube.com/embed/${vidId}?rel=0&modestbranding=1"
-							class="absolute top-0 left-0 w-full h-full"
-							frameborder="0"
-							allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-							allowfullscreen
-							loading="lazy">
-						</iframe>
+						${thumbVideo(vidId)}
 					</div>
 					<div class="p-5 border-t border-slate-100">
 						<div class="flex items-start gap-3">
@@ -1318,13 +1329,7 @@
 					html += `
 					<div class="glass-card bg-white rounded-[2rem] overflow-hidden shadow-sm hover:shadow-xl transition border border-slate-100 group flex flex-col">
 						<div class="relative w-full overflow-hidden rounded-t-[2rem]" style="padding-top:56.25%;">
-							<iframe
-								src="https://www.youtube.com/embed/${vidId}?rel=0&modestbranding=1"
-								class="absolute top-0 left-0 w-full h-full border-none"
-								allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-								allowfullscreen
-								loading="lazy">
-							</iframe>
+							${thumbVideo(vidId)}
 							<span class="absolute top-2 left-2 bg-red-500 text-white text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full flex items-center gap-1 z-10 pointer-events-none">
 								<i class="ph-fill ph-youtube-logo"></i> YouTube
 							</span>
@@ -3291,13 +3296,7 @@
 				return `
 				<div class="glass-card bg-white rounded-[2rem] overflow-hidden shadow-sm hover:shadow-xl transition border border-slate-100 group">
 					<div class="relative w-full rounded-t-[2rem] overflow-hidden" style="padding-top:56.25%;">
-						<iframe
-							src="https://www.youtube.com/embed/${vidId}?rel=0&modestbranding=1"
-							class="absolute top-0 left-0 w-full h-full"
-							frameborder="0"
-							allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-							allowfullscreen loading="lazy">
-						</iframe>
+						${thumbVideo(vidId)}
 					</div>
 					<div class="p-5 border-t border-slate-100">
 						<div class="flex items-start gap-3">
