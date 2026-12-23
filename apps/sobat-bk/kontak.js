@@ -1,4 +1,4 @@
-// Alamat & Kontak: tampil di atas footer, diisi Admin lewat menu sidebar.
+// Alamat & Kontak: tampil di Beranda saja, diisi Admin lewat menu sidebar.
 (function () {
   var HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"], ZONA = { WIB: 7, WITA: 8, WIT: 9 };
   var SOSIAL = [["instagram", "Instagram"], ["facebook", "Facebook"], ["youtube", "YouTube"], ["tiktok", "TikTok"]];
@@ -33,9 +33,9 @@
 
   function tampil() {
     var lama = document.querySelector(".kt"); if (lama) lama.remove();
-    var footer = document.querySelector("footer.ab-footer");
+    var beranda = document.getElementById("page-beranda");
     var adaJam = HARI.some(function (_, i) { return data["buka" + i] && data["tutup" + i]; });
-    if (!footer || !(data.alamat || data.wa || adaJam)) return;
+    if (!beranda || !(data.alamat || data.wa || adaJam)) return;
     var s = el("section", "", "kt"), isi = el("div", "", "kt-isi"), info = el("div");
     s.append(el("h3", "Alamat dan Kontak"), isi);
     if (data.peta || data.alamat) {
@@ -58,7 +58,7 @@
       info.append(judul, tabel);
     }
     if (data.catatan) info.append(el("p", data.catatan));
-    footer.before(s);
+    beranda.append(s);
   }
 
   function muat() {
