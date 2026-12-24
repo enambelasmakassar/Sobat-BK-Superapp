@@ -1068,6 +1068,7 @@
               <div style="font-size: 15px;">${sek[1].toUpperCase()}</div>
               <div style="font-size: 15px;">${((window.SUPERAPP_IDENTITAS || {}).header3 || '').toUpperCase()}</div>
               <div style="font-size: 20px; font-weight: bold; margin: 4px 0;">${sek[2].toUpperCase()}</div>
+              <div style="font-size: 14px;">${((window.SUPERAPP_IDENTITAS || {}).header4 || '').toUpperCase()}</div>
               <div style="font-size: 14px; font-weight: bold;">${sek[3].toUpperCase()}</div>
               <div style="font-size: 11px; font-weight: normal; margin-top: 3px;">${formatAlamatDuaBaris(sek[4])[0]}</div>
               <div style="font-size: 11px; font-weight: normal;">${formatAlamatDuaBaris(sek[4])[1]}</div>
@@ -1900,6 +1901,7 @@
                 <div style="font-size: 14px;">${sek[1].toUpperCase()}</div>
                 <div style="font-size: 14px;">${((window.SUPERAPP_IDENTITAS || {}).header3 || '').toUpperCase()}</div>
                 <div style="font-size: 18px; font-weight: bold; margin: 4px 0;">${sek[2].toUpperCase()}</div>
+                <div style="font-size: 14px;">${((window.SUPERAPP_IDENTITAS || {}).header4 || '').toUpperCase()}</div>
                 <div style="font-size: 13px; font-weight: bold;">${sek[3].toUpperCase()}</div>
                 <!-- Tambahan Alamat Sekolah -->
                 <div style="font-size: 11px; font-style: italic; margin-top: 2px;">${formatAlamatDuaBaris(sek[4])[0]}</div>

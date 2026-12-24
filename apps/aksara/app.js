@@ -7505,7 +7505,7 @@ function App() {
     className: "font-bold text-[11pt] uppercase tracking-wider leading-tight"
   }, window.SUPERAPP_IDENTITAS.header3), /*#__PURE__*/React.createElement("h2", {
     className: "font-bold text-[12pt] uppercase leading-tight"
-  }, schoolData.namaSekolah), /*#__PURE__*/React.createElement("h2", {
+  }, schoolData.namaSekolah), (window.SUPERAPP_IDENTITAS || {}).header4 && /*#__PURE__*/React.createElement("h2", { className: "font-bold text-[12pt] uppercase leading-tight" }, window.SUPERAPP_IDENTITAS.header4), /*#__PURE__*/React.createElement("h2", {
     className: "font-bold text-[11pt] uppercase leading-tight"
   }, ((_window$SUPERAPP_IDEN6 = window.SUPERAPP_IDENTITAS) === null || _window$SUPERAPP_IDEN6 === void 0 ? void 0 : _window$SUPERAPP_IDEN6.judul_bk) || 'BIMBINGAN DAN KONSELING'), /*#__PURE__*/React.createElement("p", {
     className: "text-[9pt] italic mt-0.5 leading-tight whitespace-pre-line"
@@ -7618,7 +7618,7 @@ function App() {
     className: "font-bold text-[12pt] uppercase tracking-wider leading-tight"
   }, window.SUPERAPP_IDENTITAS.header3), /*#__PURE__*/React.createElement("h2", {
     className: "font-bold text-[13pt] uppercase leading-tight"
-  }, schoolData.namaSekolah), /*#__PURE__*/React.createElement("h2", {
+  }, schoolData.namaSekolah), (window.SUPERAPP_IDENTITAS || {}).header4 && /*#__PURE__*/React.createElement("h2", { className: "font-bold text-[12pt] uppercase leading-tight" }, window.SUPERAPP_IDENTITAS.header4), /*#__PURE__*/React.createElement("h2", {
     className: "font-bold text-[12pt] uppercase leading-tight"
   }, ((_window$SUPERAPP_IDEN9 = window.SUPERAPP_IDENTITAS) === null || _window$SUPERAPP_IDEN9 === void 0 ? void 0 : _window$SUPERAPP_IDEN9.judul_bk) || 'BIMBINGAN DAN KONSELING'), /*#__PURE__*/React.createElement("p", {
     className: "text-[10pt] italic mt-0.5 leading-tight whitespace-pre-line"
@@ -7734,7 +7734,7 @@ function App() {
     className: "font-bold text-[12pt] uppercase tracking-wider leading-tight"
   }, window.SUPERAPP_IDENTITAS.header3), /*#__PURE__*/React.createElement("h2", {
     className: "font-bold text-[13pt] uppercase leading-tight"
-  }, schoolData.namaSekolah), /*#__PURE__*/React.createElement("h2", {
+  }, schoolData.namaSekolah), (window.SUPERAPP_IDENTITAS || {}).header4 && /*#__PURE__*/React.createElement("h2", { className: "font-bold text-[12pt] uppercase leading-tight" }, window.SUPERAPP_IDENTITAS.header4), /*#__PURE__*/React.createElement("h2", {
     className: "font-bold text-[12pt] uppercase leading-tight"
   }, ((_window$SUPERAPP_IDEN10 = window.SUPERAPP_IDENTITAS) === null || _window$SUPERAPP_IDEN10 === void 0 ? void 0 : _window$SUPERAPP_IDEN10.judul_bk) || 'BIMBINGAN DAN KONSELING'), /*#__PURE__*/React.createElement("p", {
     className: "text-[10pt] italic mt-0.5 leading-tight whitespace-pre-line"
@@ -7908,7 +7908,7 @@ function App() {
     className: "font-bold text-[12pt] uppercase tracking-wider leading-tight"
   }, window.SUPERAPP_IDENTITAS.header3), /*#__PURE__*/React.createElement("h2", {
     className: "font-bold text-[13pt] uppercase leading-tight"
-  }, schoolData.namaSekolah), /*#__PURE__*/React.createElement("h2", {
+  }, schoolData.namaSekolah), (window.SUPERAPP_IDENTITAS || {}).header4 && /*#__PURE__*/React.createElement("h2", { className: "font-bold text-[12pt] uppercase leading-tight" }, window.SUPERAPP_IDENTITAS.header4), /*#__PURE__*/React.createElement("h2", {
     className: "font-bold text-[12pt] uppercase leading-tight"
   }, ((_window$SUPERAPP_IDEN13 = window.SUPERAPP_IDENTITAS) === null || _window$SUPERAPP_IDEN13 === void 0 ? void 0 : _window$SUPERAPP_IDEN13.judul_bk) || 'BIMBINGAN DAN KONSELING'), /*#__PURE__*/React.createElement("p", {
     className: "text-[10pt] italic mt-0.5 leading-tight whitespace-pre-line"
@@ -8085,7 +8085,7 @@ function App() {
     className: "font-bold text-[12pt] uppercase tracking-wider leading-tight"
   }, window.SUPERAPP_IDENTITAS.header3), /*#__PURE__*/React.createElement("h2", {
     className: "font-bold text-[13pt] uppercase leading-tight"
-  }, schoolData.namaSekolah), /*#__PURE__*/React.createElement("h2", {
+  }, schoolData.namaSekolah), (window.SUPERAPP_IDENTITAS || {}).header4 && /*#__PURE__*/React.createElement("h2", { className: "font-bold text-[12pt] uppercase leading-tight" }, window.SUPERAPP_IDENTITAS.header4), /*#__PURE__*/React.createElement("h2", {
     className: "font-bold text-[12pt] uppercase leading-tight"
   }, ((_window$SUPERAPP_IDEN16 = window.SUPERAPP_IDENTITAS) === null || _window$SUPERAPP_IDEN16 === void 0 ? void 0 : _window$SUPERAPP_IDEN16.judul_bk) || 'BIMBINGAN DAN KONSELING'), /*#__PURE__*/React.createElement("p", {
     className: "text-[10pt] italic mt-0.5 leading-tight whitespace-pre-line"
@@ -8208,7 +8208,7 @@ function App() {
     className: "font-bold text-[12pt] uppercase tracking-wider leading-tight"
   }, window.SUPERAPP_IDENTITAS.header3), /*#__PURE__*/React.createElement("h2", {
     className: "font-bold text-[13pt] uppercase leading-tight"
-  }, schoolData.namaSekolah), /*#__PURE__*/React.createElement("h2", {
+  }, schoolData.namaSekolah), (window.SUPERAPP_IDENTITAS || {}).header4 && /*#__PURE__*/React.createElement("h2", { className: "font-bold text-[12pt] uppercase leading-tight" }, window.SUPERAPP_IDENTITAS.header4), /*#__PURE__*/React.createElement("h2", {
     className: "font-bold text-[12pt] uppercase leading-tight"
   }, ((_window$SUPERAPP_IDEN19 = window.SUPERAPP_IDENTITAS) === null || _window$SUPERAPP_IDEN19 === void 0 ? void 0 : _window$SUPERAPP_IDEN19.judul_bk) || 'BIMBINGAN DAN KONSELING'), /*#__PURE__*/React.createElement("p", {
     className: "text-[10pt] italic mt-0.5 leading-tight whitespace-pre-line"
@@ -8327,7 +8327,7 @@ function App() {
     className: "font-bold text-[12pt] uppercase tracking-wider leading-tight"
   }, window.SUPERAPP_IDENTITAS.header3), /*#__PURE__*/React.createElement("h2", {
     className: "font-bold text-[14pt] uppercase leading-tight"
-  }, schoolData.namaSekolah), /*#__PURE__*/React.createElement("h2", {
+  }, schoolData.namaSekolah), (window.SUPERAPP_IDENTITAS || {}).header4 && /*#__PURE__*/React.createElement("h2", { className: "font-bold text-[12pt] uppercase leading-tight" }, window.SUPERAPP_IDENTITAS.header4), /*#__PURE__*/React.createElement("h2", {
     className: "font-bold text-[12pt] uppercase leading-tight"
   }, ((_window$SUPERAPP_IDEN22 = window.SUPERAPP_IDENTITAS) === null || _window$SUPERAPP_IDEN22 === void 0 ? void 0 : _window$SUPERAPP_IDEN22.judul_bk) || 'BIMBINGAN DAN KONSELING'), /*#__PURE__*/React.createElement("p", {
     className: "text-[10pt] italic mt-0.5 leading-tight whitespace-pre-line"
@@ -8522,7 +8522,7 @@ function App() {
     className: "font-bold text-[12pt] uppercase tracking-wider leading-tight"
   }, window.SUPERAPP_IDENTITAS.header3), /*#__PURE__*/React.createElement("h2", {
     className: "font-bold text-[14pt] uppercase leading-tight"
-  }, schoolData.namaSekolah), /*#__PURE__*/React.createElement("h2", {
+  }, schoolData.namaSekolah), (window.SUPERAPP_IDENTITAS || {}).header4 && /*#__PURE__*/React.createElement("h2", { className: "font-bold text-[12pt] uppercase leading-tight" }, window.SUPERAPP_IDENTITAS.header4), /*#__PURE__*/React.createElement("h2", {
     className: "font-bold text-[12pt] uppercase leading-tight"
   }, ((_window$SUPERAPP_IDEN25 = window.SUPERAPP_IDENTITAS) === null || _window$SUPERAPP_IDEN25 === void 0 ? void 0 : _window$SUPERAPP_IDEN25.judul_bk) || 'BIMBINGAN DAN KONSELING'), /*#__PURE__*/React.createElement("p", {
     className: "text-[10pt] italic mt-0.5 leading-tight whitespace-pre-line"
@@ -8703,7 +8703,7 @@ function App() {
     className: "font-bold text-[12pt] uppercase tracking-wider leading-tight"
   }, window.SUPERAPP_IDENTITAS.header3), /*#__PURE__*/React.createElement("h2", {
     className: "font-bold text-[14pt] uppercase leading-tight"
-  }, schoolData.namaSekolah), /*#__PURE__*/React.createElement("h2", {
+  }, schoolData.namaSekolah), (window.SUPERAPP_IDENTITAS || {}).header4 && /*#__PURE__*/React.createElement("h2", { className: "font-bold text-[12pt] uppercase leading-tight" }, window.SUPERAPP_IDENTITAS.header4), /*#__PURE__*/React.createElement("h2", {
     className: "font-bold text-[12pt] uppercase leading-tight"
   }, ((_window$SUPERAPP_IDEN28 = window.SUPERAPP_IDENTITAS) === null || _window$SUPERAPP_IDEN28 === void 0 ? void 0 : _window$SUPERAPP_IDEN28.judul_bk) || 'BIMBINGAN DAN KONSELING'), /*#__PURE__*/React.createElement("p", {
     className: "text-[10pt] italic mt-0.5 leading-tight whitespace-pre-line"
@@ -8856,7 +8856,7 @@ function App() {
     className: "font-bold text-[12pt] uppercase tracking-wider leading-tight"
   }, window.SUPERAPP_IDENTITAS.header3), /*#__PURE__*/React.createElement("h2", {
     className: "font-bold text-[14pt] uppercase leading-tight"
-  }, schoolData.namaSekolah), /*#__PURE__*/React.createElement("h2", {
+  }, schoolData.namaSekolah), (window.SUPERAPP_IDENTITAS || {}).header4 && /*#__PURE__*/React.createElement("h2", { className: "font-bold text-[12pt] uppercase leading-tight" }, window.SUPERAPP_IDENTITAS.header4), /*#__PURE__*/React.createElement("h2", {
     className: "font-bold text-[12pt] uppercase leading-tight"
   }, ((_window$SUPERAPP_IDEN31 = window.SUPERAPP_IDENTITAS) === null || _window$SUPERAPP_IDEN31 === void 0 ? void 0 : _window$SUPERAPP_IDEN31.judul_bk) || 'BIMBINGAN DAN KONSELING'), /*#__PURE__*/React.createElement("p", {
     className: "text-[10pt] italic mt-0.5 leading-tight whitespace-pre-line"
@@ -8996,7 +8996,7 @@ function App() {
       className: "font-bold text-[12pt] uppercase tracking-wider leading-tight"
     }, window.SUPERAPP_IDENTITAS.header3), /*#__PURE__*/React.createElement("h2", {
       className: "font-bold text-[14pt] uppercase leading-tight"
-    }, schoolData.namaSekolah), /*#__PURE__*/React.createElement("p", {
+    }, schoolData.namaSekolah), (window.SUPERAPP_IDENTITAS || {}).header4 && /*#__PURE__*/React.createElement("h2", { className: "font-bold text-[12pt] uppercase leading-tight" }, window.SUPERAPP_IDENTITAS.header4), /*#__PURE__*/React.createElement("p", {
       className: "text-[11pt] italic mt-1 leading-tight whitespace-pre-line"
     }, [schoolData.alamat, (_window$SUPERAPP_IDEN34 = window.SUPERAPP_IDENTITAS) === null || _window$SUPERAPP_IDEN34 === void 0 ? void 0 : _window$SUPERAPP_IDEN34.alamat2].filter(Boolean).join("\n"))), /*#__PURE__*/React.createElement("div", {
       className: "w-[2cm] h-[2cm] flex items-center justify-center shrink-0"
@@ -15755,7 +15755,7 @@ function LetterContent(_ref22) {
     className: "font-bold text-[12pt] uppercase tracking-wider leading-tight"
   }, window.SUPERAPP_IDENTITAS.header3), /*#__PURE__*/React.createElement("h2", {
     className: "font-bold text-[13pt] uppercase leading-tight"
-  }, schoolData.namaSekolah), !['SKORSING', 'TUGAS_HOMEVISIT', 'ALIH_KASUS', 'SKBB', 'BERHENTI', 'SURAT_TUGAS_GURU', 'SK_AKTIF', 'UNDANGAN_RAPAT', 'REKOMENDASI_PINDAH', 'DISPENSASI', 'IZIN_PENELITIAN', 'UNDANGAN_KEGIATAN', 'SK_PANITIA', 'SURAT_IZIN', 'SURAT_PERINGATAN'].includes(data.type) && /*#__PURE__*/React.createElement("h2", {
+  }, schoolData.namaSekolah), (window.SUPERAPP_IDENTITAS || {}).header4 && /*#__PURE__*/React.createElement("h2", { className: "font-bold text-[12pt] uppercase leading-tight" }, window.SUPERAPP_IDENTITAS.header4), !['SKORSING', 'TUGAS_HOMEVISIT', 'ALIH_KASUS', 'SKBB', 'BERHENTI', 'SURAT_TUGAS_GURU', 'SK_AKTIF', 'UNDANGAN_RAPAT', 'REKOMENDASI_PINDAH', 'DISPENSASI', 'IZIN_PENELITIAN', 'UNDANGAN_KEGIATAN', 'SK_PANITIA', 'SURAT_IZIN', 'SURAT_PERINGATAN'].includes(data.type) && /*#__PURE__*/React.createElement("h2", {
     className: "font-bold text-[12pt] uppercase leading-tight"
   }, ((_window$SUPERAPP_IDEN40 = window.SUPERAPP_IDENTITAS) === null || _window$SUPERAPP_IDEN40 === void 0 ? void 0 : _window$SUPERAPP_IDEN40.judul_bk) || 'BIMBINGAN DAN KONSELING'), /*#__PURE__*/React.createElement("p", {
     className: "text-[10pt] italic mt-1 whitespace-pre-line leading-tight"

@@ -5250,7 +5250,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                 // Alamat Sekolah
                 doc.setFont(SUPERAPP_FONT, "italic"); doc.setFontSize(9.5);
                 doc.setTextColor(100, 100, 100); 
-                const alamatCover = doc.splitTextToSize(s.alamat || "", pageWidth * 0.55);
+                const alamatCover = doc.splitTextToSize([s.alamat, s.alamat2 || (window.SUPERAPP_IDENTITAS || {}).alamat2].filter(Boolean).join("\n"), pageWidth * 0.55);
                 doc.text(alamatCover, paddingKiri, coverY + 6 + tambahNamaCover);
 
                 // --- LABEL UNIT (KANAN ATAS) ---
@@ -5905,7 +5905,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
 
                 doc.setFont(SUPERAPP_FONT, "italic"); doc.setFontSize(9.5);
                 doc.setTextColor(100, 100, 100);
-                const alamatCover = doc.splitTextToSize(s.alamat || "", pageWidth * 0.55);
+                const alamatCover = doc.splitTextToSize([s.alamat, s.alamat2 || (window.SUPERAPP_IDENTITAS || {}).alamat2].filter(Boolean).join("\n"), pageWidth * 0.55);
                 doc.text(alamatCover, paddingKiri, coverY + 6 + tambahNamaCover);
 
                 // --- LABEL UNIT (KANAN ATAS) ---

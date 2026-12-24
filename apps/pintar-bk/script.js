@@ -219,6 +219,8 @@ const API_URL = SUPERAPP_CONFIG.fn("rplbk-api");
         const h3 = document.getElementById('kopHeader3' + suf);
         if (h3) { h3.innerText = I.header3 || ''; h3.classList.toggle('hidden', !I.header3); }
         set('kopSekolah', d.nama || I.nama || '');
+        const h4 = document.getElementById('kopHeader4' + suf);
+        if (h4) { h4.innerText = I.header4 || ''; h4.classList.toggle('hidden', !I.header4); }
         set('kopJudulBk', I.judul_bk || 'BIMBINGAN DAN KONSELING');
         set('kopAlamat', [d.alamat || I.alamat, I.alamat2].filter(a => a && String(a).trim()).map(a => String(a).trim()).join('\n'));
         [['logoKiri', d.logo_kiri || I.logo_kiri], ['logoKanan', d.logo_kanan || I.logo_kanan]].forEach(([id, src]) => {

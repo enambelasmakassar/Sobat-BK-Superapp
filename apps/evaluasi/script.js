@@ -578,7 +578,7 @@
                         if(globalSekolah.Instansi) { doc.text(globalSekolah.Instansi.toUpperCase(), 105, y, {align: 'center'}); y+=5; }
                         if((window.SUPERAPP_IDENTITAS || {}).header3) { doc.text((window.SUPERAPP_IDENTITAS || {}).header3.toUpperCase(), 105, y, {align: 'center'}); y+=5; }
                         doc.setFontSize(14);
-                        if(globalSekolah["Nama Sekolah"]) { doc.text(globalSekolah["Nama Sekolah"].toUpperCase(), 105, y, {align: 'center'}); y+=6; }
+                        if(globalSekolah["Nama Sekolah"]) { doc.text(globalSekolah["Nama Sekolah"].toUpperCase(), 105, y, {align: 'center'}); y+=6; } if(((window.SUPERAPP_IDENTITAS || {}).header4 || '')) { doc.setFontSize(12); doc.text(((window.SUPERAPP_IDENTITAS || {}).header4 || '').toUpperCase(), 105, y, {align: 'center'}); y+=5; }
                         
                         // TAMBAHAN: Teks "BIMBINGAN DAN KONSELING" di bawah Nama Sekolah
                         doc.setFontSize(12);
@@ -1209,7 +1209,7 @@
                     if(globalSekolah.Instansi) { doc.text(globalSekolah.Instansi.toUpperCase(), 105, y, {align: 'center'}); y+=5; }
                     if((window.SUPERAPP_IDENTITAS || {}).header3) { doc.text((window.SUPERAPP_IDENTITAS || {}).header3.toUpperCase(), 105, y, {align: 'center'}); y+=5; }
                     doc.setFontSize(14);
-                    if(globalSekolah["Nama Sekolah"]) { doc.text(globalSekolah["Nama Sekolah"].toUpperCase(), 105, y, {align: 'center'}); y+=6; }
+                    if(globalSekolah["Nama Sekolah"]) { doc.text(globalSekolah["Nama Sekolah"].toUpperCase(), 105, y, {align: 'center'}); y+=6; } if(((window.SUPERAPP_IDENTITAS || {}).header4 || '')) { doc.setFontSize(12); doc.text(((window.SUPERAPP_IDENTITAS || {}).header4 || '').toUpperCase(), 105, y, {align: 'center'}); y+=5; }
                     
                     doc.setFontSize(12);
                     doc.text((window.SUPERAPP_IDENTITAS?.judul_bk || 'BIMBINGAN DAN KONSELING').toUpperCase(), 105, y, {align: 'center'}); y+=5;
@@ -2073,7 +2073,7 @@
                 if(globalSekolah.Instansi) { doc.text(globalSekolah.Instansi.toUpperCase(), 105, y, {align: 'center'}); y+=5; }
                 if((window.SUPERAPP_IDENTITAS || {}).header3) { doc.text((window.SUPERAPP_IDENTITAS || {}).header3.toUpperCase(), 105, y, {align: 'center'}); y+=5; }
                 doc.setFontSize(14);
-                if(globalSekolah["Nama Sekolah"]) { doc.text(globalSekolah["Nama Sekolah"].toUpperCase(), 105, y, {align: 'center'}); y+=6; }
+                if(globalSekolah["Nama Sekolah"]) { doc.text(globalSekolah["Nama Sekolah"].toUpperCase(), 105, y, {align: 'center'}); y+=6; } if(((window.SUPERAPP_IDENTITAS || {}).header4 || '')) { doc.setFontSize(12); doc.text(((window.SUPERAPP_IDENTITAS || {}).header4 || '').toUpperCase(), 105, y, {align: 'center'}); y+=5; }
                 doc.setFontSize(12);
                 doc.text((window.SUPERAPP_IDENTITAS?.judul_bk || 'BIMBINGAN DAN KONSELING').toUpperCase(), 105, y, {align: 'center'}); y+=5;
                 doc.setFontSize(10); doc.setFont(SUPERAPP_FONT, "normal");

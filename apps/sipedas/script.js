@@ -1147,15 +1147,15 @@
 
 			return `
 			<div class="kop-surat">
-				<img src="${logoKiri}"  onerror="this.style.display='none'" alt="Logo Kiri">
+				<img src="${logoKiri}" style="visibility:${logoKiri ? 'visible' : 'hidden'}" onerror="this.style.visibility='hidden'" alt="">
 				<div class="kop-tengah">
 					<div class="nama-instansi">${pem}</div>
 					<div class="nama-instansi">${ins}</div>
 					<div class="nama-instansi">${(window.SUPERAPP_IDENTITAS || {}).header3 || ''}</div>
-					<div class="nama-sekolah">${skl}</div>
+					<div class="nama-sekolah">${skl}</div><div class="nama-instansi">${((window.SUPERAPP_IDENTITAS || {}).header4 || '')}</div>
 					<div class="alamat">${htmlAlamat}</div>
 				</div>
-				<img src="${logoKanan}" onerror="this.style.display='none'" alt="Logo Kanan">
+				<img src="${logoKanan}" style="visibility:${logoKanan ? 'visible' : 'hidden'}" onerror="this.style.visibility='hidden'" alt="">
 			</div>
 			<hr class="garis-kop">
 			<hr class="garis-kop-tipis">`;

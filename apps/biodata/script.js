@@ -1591,12 +1591,12 @@
         // KOP SURAT BIODATA: baris kosong dilewati, baris panjang mengecil.
 // Mengembalikan jarak geser isi halaman bila kop lebih tinggi dari biasanya.
 // ============================================================
-// LOGO KOP: logo kiri & kanan hanya dipakai bila KEDUANYA terisi
+// LOGO KOP: kiri & kanan berdiri sendiri; sisi tanpa logo dibiarkan kosong
 // ============================================================
 function logoKopCetak(conf) {
     conf = conf || {};
     const kiri = (conf.LOGO_KIRI || '').trim(), kanan = (conf.LOGO_KANAN || '').trim();
-    return (kiri && kanan) ? { kiri, kanan } : { kiri: '', kanan: '' };
+    return { kiri, kanan };
 }
 
 function kopBiodata(doc, conf) {
@@ -1610,12 +1610,13 @@ function kopBiodata(doc, conf) {
     };
     [conf.HEADER_1, conf.HEADER_2, conf.HEADER_3].forEach(t => tulis(t, 14, 6));
     tulis(conf.NAMA_SEKOLAH || "NAMA SEKOLAH", 16, 7);
+    tulis(conf.HEADER_4, 14, 6);
     doc.setFont(SUPERAPP_FONT, "normal"); doc.setFontSize(10);
     let alamat = [];
     [conf.ALAMAT, conf.ALAMAT_2].forEach(t => { t = String(t || '').trim(); if (t) alamat = alamat.concat(doc.splitTextToSize(t, 141)); });
     alamat.forEach((t, i) => { y += i ? 4 : 5; doc.text(t, 107.5, y, { align: "center" }); });
     y += 4;
-    if (logoKopCetak(conf).kiri) y = Math.max(y, 37);
+    if (logoKopCetak(conf).kiri || logoKopCetak(conf).kanan) y = Math.max(y, 37);
     doc.setLineWidth(0.5); doc.line(15, y, 200, y); doc.setLineWidth(0.2); doc.line(15, y + 1, 200, y + 1);
     doc.setFont(SUPERAPP_FONT, "bold"); doc.setFontSize(14);
     return Math.max(47, y + 9) - 47;
@@ -1628,7 +1629,6 @@ function kopBiodata(doc, conf) {
             const getImg = async (url) => { try { const r = await fetch(url); const b = await r.blob(); return new Promise(res => { const fr = new FileReader(); fr.onload=()=>res(fr.result); fr.readAsDataURL(b); }); } catch(e){return null;} };
             
             const lk = logoKopCetak(conf); let logoKiri = lk.kiri ? await getImg(convertToLH3(lk.kiri)) : null; let logoKanan = lk.kanan ? await getImg(convertToLH3(lk.kanan)) : null;
-            if(!(logoKiri && logoKanan)) { logoKiri = null; logoKanan = null; }
             if(logoKiri) doc.addImage(logoKiri, 'PNG', 15, 10, 25, 25); if(logoKanan) doc.addImage(logoKanan, 'PNG', 175, 10, 25, 25);
 
             const geser = kopBiodata(doc, conf);
@@ -1773,7 +1773,6 @@ function kopBiodata(doc, conf) {
                 lk.kiri ? getImg(convertToLH3(lk.kiri)) : null,
                 lk.kanan ? getImg(convertToLH3(lk.kanan)) : null
             ]);
-            if (!(logoKiri && logoKanan)) { logoKiri = null; logoKanan = null; }
 
             // 2. Kumpulkan data mentah siswa yang dicentang
             const selectedStudents = [];
@@ -1876,6 +1875,7 @@ function kopBiodata(doc, conf) {
             document.getElementById('cfgNamaSekolah').value = conf.NAMA_SEKOLAH || '';
             document.getElementById('cfgAlamat').value = conf.ALAMAT || '';
             document.getElementById('cfgHeader3').value = conf.HEADER_3 || '';
+            document.getElementById('cfgHeader4').value = conf.HEADER_4 || '';
             document.getElementById('cfgAlamat2').value = conf.ALAMAT_2 || '';
             document.getElementById('cfgKota').value = conf.KOTA || '';
             document.getElementById('cfgZonaWaktu').value = conf.ZONA_WAKTU || 'WIB';
@@ -1891,7 +1891,7 @@ function kopBiodata(doc, conf) {
             document.getElementById('cfgKepsekPangkat').value = conf.KEPSEK_PANGKAT || '';
             document.getElementById('cfgKepsekGolongan').value = conf.KEPSEK_GOLONGAN || '';
             document.getElementById('cfgKepsekKelamin').value = conf.KEPSEK_KELAMIN || 'Laki-laki';
-
+            renderPreviewKop();
         }
 
         async function refreshAppConfig() {
@@ -2045,7 +2045,28 @@ function setLogoForm(sisi, nilai) {
         prev.removeAttribute('src'); prev.style.display = 'none'; info.textContent = 'Belum ada logo.';
     }
 }
-function hapusLogo(sisi) { setLogoForm(sisi, ''); }
+function hapusLogo(sisi) { setLogoForm(sisi, ''); renderPreviewKop(); }
+
+// PREVIEW KOP CETAK: mengikuti isian form (belum perlu disimpan). Baris kosong tidak tampil.
+function renderPreviewKop() {
+    const box = document.getElementById('kopPreview'); if (!box) return;
+    const isi = id => document.getElementById(id).value.trim();
+    const aman = t => t.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+    // ukuran dalam cqw = persen lebar kertas, sehingga proporsinya tetap di layar HP maupun laptop
+    const baris = (t, ukuran, tebal) => t ? `<div style="font-size:${ukuran}cqw;font-weight:${tebal ? 700 : 400};overflow-wrap:anywhere">${aman(t)}</div>` : '';
+    const kiri = isi('cfgLogoKiri'), kanan = isi('cfgLogoKanan');
+    const logo = (src, sisi) => `<img src="${aman(convertToLH3(src))}" alt="" style="position:absolute;top:3cqw;${sisi}:6cqw;width:11cqw;height:11cqw;object-fit:contain">`;
+    const bk = ((appConfig.config || {}).JUDUL_BK || 'Bimbingan dan Konseling').toUpperCase();
+    box.innerHTML = (kiri ? logo(kiri, 'left') : '') + (kanan ? logo(kanan, 'right') : '') +
+        `<div style="margin:0 9cqw;min-height:11cqw">` +
+        ['cfgHeader1', 'cfgHeader2', 'cfgHeader3'].map(id => baris(isi(id).toUpperCase(), 2, false)).join('') +
+        baris((isi('cfgNamaSekolah') || 'NAMA SEKOLAH').toUpperCase(), 2.35, true) +
+        baris(isi('cfgHeader4').toUpperCase(), 2, false) +
+        (document.getElementById('kopPreviewBK').checked ? baris(bk, 2, true) : '') +
+        isi('cfgAlamat').split('\n').concat(isi('cfgAlamat2')).map(t => baris(t.trim(), 1.7, false)).join('') +
+        `</div><div style="border-top:.35cqw solid #000;border-bottom:.15cqw solid #000;height:.7cqw;margin-top:1.2cqw"></div>`;
+}
+document.addEventListener('input', e => { if (/^(cfg|kopPreview)/.test(e.target.id)) renderPreviewKop(); });
 
 // Hapus latar polos yang tersambung ke tepi gambar (flood fill dari tepi). Hanya jika keempat sudut warnanya mirip.
 function hapusLatarLogo(ctx, w, h) {
@@ -2129,6 +2150,7 @@ async function pilihLogo(sisi, input) {
         const { dataUrl, kb } = await logoKePNG(file, transparan, LOGO_MAKS_KB);
         showLoading(false);
         setLogoForm(sisi, dataUrl);
+        renderPreviewKop();
         document.getElementById('infoLogo' + sisi).textContent = 'Siap disimpan (' + kb + ' KB, PNG' + (transparan ? ', latar transparan' : ', latar putih') + '). Klik "Simpan Identitas Sekolah".';
     } catch (err) {
         showLoading(false); input.value = '';
@@ -2142,6 +2164,7 @@ async function submitPengaturanSekolah() {
                 HEADER_2: document.getElementById('cfgHeader2').value.trim(),
             HEADER_3: document.getElementById('cfgHeader3').value.trim(),
             ALAMAT_2: document.getElementById('cfgAlamat2').value.trim(),
+                HEADER_4: document.getElementById('cfgHeader4').value.trim(),
                 NAMA_SEKOLAH: document.getElementById('cfgNamaSekolah').value.trim(),
                 ALAMAT: document.getElementById('cfgAlamat').value.replace(/\r\n/g, '\n').trim(),
                 KOTA: document.getElementById('cfgKota').value.trim(),

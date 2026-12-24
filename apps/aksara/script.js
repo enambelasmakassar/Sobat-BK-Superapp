@@ -3781,6 +3781,7 @@ function formatWaktu(w) { return w ? new Date(w).toLocaleString('id-ID', { day: 
 									<h2 className="font-bold text-[11pt] uppercase tracking-wider leading-tight">{schoolData.instansi}</h2>
 									{window.SUPERAPP_IDENTITAS?.header3 && <h2 className="font-bold text-[11pt] uppercase tracking-wider leading-tight">{window.SUPERAPP_IDENTITAS.header3}</h2>}
 									<h2 className="font-bold text-[12pt] uppercase leading-tight">{schoolData.namaSekolah}</h2>
+									{window.SUPERAPP_IDENTITAS?.header4 && <h2 className="font-bold text-[12pt] uppercase leading-tight">{window.SUPERAPP_IDENTITAS.header4}</h2>}
 									<h2 className="font-bold text-[11pt] uppercase leading-tight">{window.SUPERAPP_IDENTITAS?.judul_bk || 'BIMBINGAN DAN KONSELING'}</h2>
 									<p className="text-[9pt] italic mt-0.5 leading-tight whitespace-pre-line">{[schoolData.alamat, window.SUPERAPP_IDENTITAS?.alamat2].filter(Boolean).join("\n")}</p>
 								</div>
@@ -3855,6 +3856,7 @@ function formatWaktu(w) { return w ? new Date(w).toLocaleString('id-ID', { day: 
 									<h2 className="font-bold text-[12pt] uppercase tracking-wider leading-tight">{schoolData.instansi}</h2>
 									{window.SUPERAPP_IDENTITAS?.header3 && <h2 className="font-bold text-[12pt] uppercase tracking-wider leading-tight">{window.SUPERAPP_IDENTITAS.header3}</h2>}
 									<h2 className="font-bold text-[13pt] uppercase leading-tight">{schoolData.namaSekolah}</h2>
+									{window.SUPERAPP_IDENTITAS?.header4 && <h2 className="font-bold text-[12pt] uppercase leading-tight">{window.SUPERAPP_IDENTITAS.header4}</h2>}
 									<h2 className="font-bold text-[12pt] uppercase leading-tight">{window.SUPERAPP_IDENTITAS?.judul_bk || 'BIMBINGAN DAN KONSELING'}</h2>
 									<p className="text-[10pt] italic mt-0.5 leading-tight whitespace-pre-line">{[schoolData.alamat, window.SUPERAPP_IDENTITAS?.alamat2].filter(Boolean).join("\n")}</p>
 								</div>
@@ -3932,6 +3934,7 @@ function formatWaktu(w) { return w ? new Date(w).toLocaleString('id-ID', { day: 
 									<h2 className="font-bold text-[12pt] uppercase tracking-wider leading-tight">{schoolData.instansi}</h2>
 									{window.SUPERAPP_IDENTITAS?.header3 && <h2 className="font-bold text-[12pt] uppercase tracking-wider leading-tight">{window.SUPERAPP_IDENTITAS.header3}</h2>}
 									<h2 className="font-bold text-[13pt] uppercase leading-tight">{schoolData.namaSekolah}</h2>
+									{window.SUPERAPP_IDENTITAS?.header4 && <h2 className="font-bold text-[12pt] uppercase leading-tight">{window.SUPERAPP_IDENTITAS.header4}</h2>}
 									<h2 className="font-bold text-[12pt] uppercase leading-tight">{window.SUPERAPP_IDENTITAS?.judul_bk || 'BIMBINGAN DAN KONSELING'}</h2>
 									<p className="text-[10pt] italic mt-0.5 leading-tight whitespace-pre-line">{[schoolData.alamat, window.SUPERAPP_IDENTITAS?.alamat2].filter(Boolean).join("\n")}</p>
 								</div>
@@ -4033,6 +4036,7 @@ function formatWaktu(w) { return w ? new Date(w).toLocaleString('id-ID', { day: 
 									<h2 className="font-bold text-[12pt] uppercase tracking-wider leading-tight">{schoolData.instansi}</h2>
 									{window.SUPERAPP_IDENTITAS?.header3 && <h2 className="font-bold text-[12pt] uppercase tracking-wider leading-tight">{window.SUPERAPP_IDENTITAS.header3}</h2>}
 									<h2 className="font-bold text-[13pt] uppercase leading-tight">{schoolData.namaSekolah}</h2>
+									{window.SUPERAPP_IDENTITAS?.header4 && <h2 className="font-bold text-[12pt] uppercase leading-tight">{window.SUPERAPP_IDENTITAS.header4}</h2>}
 									<h2 className="font-bold text-[12pt] uppercase leading-tight">{window.SUPERAPP_IDENTITAS?.judul_bk || 'BIMBINGAN DAN KONSELING'}</h2>
 									<p className="text-[10pt] italic mt-0.5 leading-tight whitespace-pre-line">{[schoolData.alamat, window.SUPERAPP_IDENTITAS?.alamat2].filter(Boolean).join("\n")}</p>
 								</div>
@@ -4134,6 +4138,7 @@ function formatWaktu(w) { return w ? new Date(w).toLocaleString('id-ID', { day: 
 									<h2 className="font-bold text-[12pt] uppercase tracking-wider leading-tight">{schoolData.instansi}</h2>
 									{window.SUPERAPP_IDENTITAS?.header3 && <h2 className="font-bold text-[12pt] uppercase tracking-wider leading-tight">{window.SUPERAPP_IDENTITAS.header3}</h2>}
 									<h2 className="font-bold text-[13pt] uppercase leading-tight">{schoolData.namaSekolah}</h2>
+									{window.SUPERAPP_IDENTITAS?.header4 && <h2 className="font-bold text-[12pt] uppercase leading-tight">{window.SUPERAPP_IDENTITAS.header4}</h2>}
 									<h2 className="font-bold text-[12pt] uppercase leading-tight">{window.SUPERAPP_IDENTITAS?.judul_bk || 'BIMBINGAN DAN KONSELING'}</h2>
 									<p className="text-[10pt] italic mt-0.5 leading-tight whitespace-pre-line">{[schoolData.alamat, window.SUPERAPP_IDENTITAS?.alamat2].filter(Boolean).join("\n")}</p>
 								</div>
@@ -4227,6 +4232,7 @@ function formatWaktu(w) { return w ? new Date(w).toLocaleString('id-ID', { day: 
 									<h2 className="font-bold text-[12pt] uppercase tracking-wider leading-tight">{schoolData.instansi}</h2>
 									{window.SUPERAPP_IDENTITAS?.header3 && <h2 className="font-bold text-[12pt] uppercase tracking-wider leading-tight">{window.SUPERAPP_IDENTITAS.header3}</h2>}
 									<h2 className="font-bold text-[13pt] uppercase leading-tight">{schoolData.namaSekolah}</h2>
+									{window.SUPERAPP_IDENTITAS?.header4 && <h2 className="font-bold text-[12pt] uppercase leading-tight">{window.SUPERAPP_IDENTITAS.header4}</h2>}
 									<h2 className="font-bold text-[12pt] uppercase leading-tight">{window.SUPERAPP_IDENTITAS?.judul_bk || 'BIMBINGAN DAN KONSELING'}</h2>
 									<p className="text-[10pt] italic mt-0.5 leading-tight whitespace-pre-line">{[schoolData.alamat, window.SUPERAPP_IDENTITAS?.alamat2].filter(Boolean).join("\n")}</p>
 								</div>
@@ -4315,6 +4321,7 @@ function formatWaktu(w) { return w ? new Date(w).toLocaleString('id-ID', { day: 
 									<h2 className="font-bold text-[12pt] uppercase tracking-wider leading-tight">{schoolData.instansi}</h2>
 									{window.SUPERAPP_IDENTITAS?.header3 && <h2 className="font-bold text-[12pt] uppercase tracking-wider leading-tight">{window.SUPERAPP_IDENTITAS.header3}</h2>}
 									<h2 className="font-bold text-[14pt] uppercase leading-tight">{schoolData.namaSekolah}</h2>
+									{window.SUPERAPP_IDENTITAS?.header4 && <h2 className="font-bold text-[12pt] uppercase leading-tight">{window.SUPERAPP_IDENTITAS.header4}</h2>}
 									<h2 className="font-bold text-[12pt] uppercase leading-tight">{window.SUPERAPP_IDENTITAS?.judul_bk || 'BIMBINGAN DAN KONSELING'}</h2>
 									<p className="text-[10pt] italic mt-0.5 leading-tight whitespace-pre-line">{[schoolData.alamat, window.SUPERAPP_IDENTITAS?.alamat2].filter(Boolean).join("\n")}</p>
 								</div>
@@ -4465,6 +4472,7 @@ function formatWaktu(w) { return w ? new Date(w).toLocaleString('id-ID', { day: 
 									<h2 className="font-bold text-[12pt] uppercase tracking-wider leading-tight">{schoolData.instansi}</h2>
 									{window.SUPERAPP_IDENTITAS?.header3 && <h2 className="font-bold text-[12pt] uppercase tracking-wider leading-tight">{window.SUPERAPP_IDENTITAS.header3}</h2>}
 									<h2 className="font-bold text-[14pt] uppercase leading-tight">{schoolData.namaSekolah}</h2>
+									{window.SUPERAPP_IDENTITAS?.header4 && <h2 className="font-bold text-[12pt] uppercase leading-tight">{window.SUPERAPP_IDENTITAS.header4}</h2>}
 									<h2 className="font-bold text-[12pt] uppercase leading-tight">{window.SUPERAPP_IDENTITAS?.judul_bk || 'BIMBINGAN DAN KONSELING'}</h2>
 									<p className="text-[10pt] italic mt-0.5 leading-tight whitespace-pre-line">{[schoolData.alamat, window.SUPERAPP_IDENTITAS?.alamat2].filter(Boolean).join("\n")}</p>
 								</div>
@@ -4604,6 +4612,7 @@ function formatWaktu(w) { return w ? new Date(w).toLocaleString('id-ID', { day: 
 									<h2 className="font-bold text-[12pt] uppercase tracking-wider leading-tight">{schoolData.instansi}</h2>
 									{window.SUPERAPP_IDENTITAS?.header3 && <h2 className="font-bold text-[12pt] uppercase tracking-wider leading-tight">{window.SUPERAPP_IDENTITAS.header3}</h2>}
 									<h2 className="font-bold text-[14pt] uppercase leading-tight">{schoolData.namaSekolah}</h2>
+									{window.SUPERAPP_IDENTITAS?.header4 && <h2 className="font-bold text-[12pt] uppercase leading-tight">{window.SUPERAPP_IDENTITAS.header4}</h2>}
 									<h2 className="font-bold text-[12pt] uppercase leading-tight">{window.SUPERAPP_IDENTITAS?.judul_bk || 'BIMBINGAN DAN KONSELING'}</h2>
 									<p className="text-[10pt] italic mt-0.5 leading-tight whitespace-pre-line">{[schoolData.alamat, window.SUPERAPP_IDENTITAS?.alamat2].filter(Boolean).join("\n")}</p>
 								</div>
@@ -4720,6 +4729,7 @@ function formatWaktu(w) { return w ? new Date(w).toLocaleString('id-ID', { day: 
 									<h2 className="font-bold text-[12pt] uppercase tracking-wider leading-tight">{schoolData.instansi}</h2>
 									{window.SUPERAPP_IDENTITAS?.header3 && <h2 className="font-bold text-[12pt] uppercase tracking-wider leading-tight">{window.SUPERAPP_IDENTITAS.header3}</h2>}
 									<h2 className="font-bold text-[14pt] uppercase leading-tight">{schoolData.namaSekolah}</h2>
+									{window.SUPERAPP_IDENTITAS?.header4 && <h2 className="font-bold text-[12pt] uppercase leading-tight">{window.SUPERAPP_IDENTITAS.header4}</h2>}
 									<h2 className="font-bold text-[12pt] uppercase leading-tight">{window.SUPERAPP_IDENTITAS?.judul_bk || 'BIMBINGAN DAN KONSELING'}</h2>
 									<p className="text-[10pt] italic mt-0.5 leading-tight whitespace-pre-line">{[schoolData.alamat, window.SUPERAPP_IDENTITAS?.alamat2].filter(Boolean).join("\n")}</p>
 								</div>
@@ -4832,6 +4842,7 @@ function formatWaktu(w) { return w ? new Date(w).toLocaleString('id-ID', { day: 
 												<h2 className="font-bold text-[12pt] uppercase tracking-wider leading-tight">{schoolData.instansi}</h2>
 												{window.SUPERAPP_IDENTITAS?.header3 && <h2 className="font-bold text-[12pt] uppercase tracking-wider leading-tight">{window.SUPERAPP_IDENTITAS.header3}</h2>}
 												<h2 className="font-bold text-[14pt] uppercase leading-tight">{schoolData.namaSekolah}</h2>
+												{window.SUPERAPP_IDENTITAS?.header4 && <h2 className="font-bold text-[12pt] uppercase leading-tight">{window.SUPERAPP_IDENTITAS.header4}</h2>}
 												<p className="text-[11pt] italic mt-1 leading-tight whitespace-pre-line">{[schoolData.alamat, window.SUPERAPP_IDENTITAS?.alamat2].filter(Boolean).join("\n")}</p>
 											</div>
 											<div className="w-[2cm] h-[2cm] flex items-center justify-center shrink-0">{schoolData?.logoKanan ? <img src={schoolData.logoKanan} className="max-h-full max-w-full object-contain" /> : null}</div>
@@ -7731,6 +7742,7 @@ function formatWaktu(w) { return w ? new Date(w).toLocaleString('id-ID', { day: 
                             <h2 className="font-bold text-[12pt] uppercase tracking-wider leading-tight">{schoolData.instansi}</h2>
                             {window.SUPERAPP_IDENTITAS?.header3 && <h2 className="font-bold text-[12pt] uppercase tracking-wider leading-tight">{window.SUPERAPP_IDENTITAS.header3}</h2>}
                             <h2 className="font-bold text-[13pt] uppercase leading-tight">{schoolData.namaSekolah}</h2>
+                            {window.SUPERAPP_IDENTITAS?.header4 && <h2 className="font-bold text-[12pt] uppercase leading-tight">{window.SUPERAPP_IDENTITAS.header4}</h2>}
                             {!['SKORSING', 'TUGAS_HOMEVISIT', 'ALIH_KASUS', 'SKBB', 'BERHENTI', 'SURAT_TUGAS_GURU', 'SK_AKTIF', 'UNDANGAN_RAPAT', 'REKOMENDASI_PINDAH', 'DISPENSASI', 'IZIN_PENELITIAN', 'UNDANGAN_KEGIATAN', 'SK_PANITIA', 'SURAT_IZIN', 'SURAT_PERINGATAN'].includes(data.type) && (<h2 className="font-bold text-[12pt] uppercase leading-tight">{window.SUPERAPP_IDENTITAS?.judul_bk || 'BIMBINGAN DAN KONSELING'}</h2>
                             )}
                             <p className="text-[10pt] italic mt-1 whitespace-pre-line leading-tight">{[schoolData.alamat, window.SUPERAPP_IDENTITAS?.alamat2].filter(Boolean).join("\n")}</p>

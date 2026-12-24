@@ -20,7 +20,7 @@ window.SUPERAPP_FONT = "helvetica";
   var KEY = "superapp_identitas_v1";
   var BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
   var I = window.SUPERAPP_IDENTITAS = { nama: "", alamat: "", header1: "", header2: "", kota: "",
-                                        logo_kiri: "", logo_kanan: "", logo: "", tahun: "", semester: "", daftar_tahun: "", header3: "", alamat2: "", judul_bk: "", jabatan_kepsek: "", status_kepsek: "", jenis_kepala: "", jabatan_ttd: "Kepala Sekolah" };
+                                        logo_kiri: "", logo_kanan: "", logo: "", tahun: "", semester: "", daftar_tahun: "", header3: "", header4: "", alamat2: "", judul_bk: "", jabatan_kepsek: "", status_kepsek: "", jenis_kepala: "", jabatan_ttd: "Kepala Sekolah" };
 
   // Pilihan awal periode: <select|input data-periode="tahun|semester">. Pilihan pengguna tidak ditimpa.
   function periode() {
@@ -109,6 +109,8 @@ window.SUPERAPP_KOP = function (doc, s, cx) {
   }
   [s.pemerintah, s.instansi, s.header3].forEach(function (t) { baris(String(t || "").toUpperCase(), 12, "normal", 5); });
   baris(String(s.nama || "NAMA SEKOLAH").toUpperCase(), 14, "bold", 6);
+  // Header 4: bila pemanggil tidak mengirimnya, diambil dari identitas terpusat.
+  baris(String(s.header4 || (window.SUPERAPP_IDENTITAS || {}).header4 || "").toUpperCase(), 12, "normal", 5);
   baris(String(s.judul_bk || "BIMBINGAN DAN KONSELING").toUpperCase(), 12, "bold", 5);
   doc.setFont(SUPERAPP_FONT, "normal"); doc.setFontSize(10);
   var alamat = [];
@@ -117,7 +119,7 @@ window.SUPERAPP_KOP = function (doc, s, cx) {
   });
   alamat.forEach(function (t, i) { y += i ? 4 : 5; doc.setFontSize(10); doc.text(t, cx, y, { align: "center" }); });
   y += 4;
-  var adaLogo = s.logo_kiri && s.logo_kanan;
+  var adaLogo = s.logo_kiri || s.logo_kanan;
   return adaLogo ? Math.max(y, 37) : y;
 };
 

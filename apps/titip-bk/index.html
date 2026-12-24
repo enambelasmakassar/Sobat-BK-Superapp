@@ -364,7 +364,7 @@ function riwayat(jenis,d){
 }
 let ttdKiri=null;
 function kop(){const I=window.SUPERAPP_IDENTITAS||{};
-  const b=[[I.header1,'a'],[I.header2,'a'],[I.header3,'a'],[I.nama,'b'],[I.judul_bk||'BIMBINGAN DAN KONSELING','a']].filter(x=>x[0]).map(x=>`<p class="${x[1]}">${e(x[0])}</p>`).join('');
+  const b=[[I.header1,'a'],[I.header2,'a'],[I.header3,'a'],[I.nama,'b'],[I.header4,'a'],[I.judul_bk||'BIMBINGAN DAN KONSELING','a']].filter(x=>x[0]).map(x=>`<p class="${x[1]}">${e(x[0])}</p>`).join('');
   const img=u=>`<img src="${e(u)}" alt="" style="${u?'':'visibility:hidden'}">`;
   return `<div class="kop">${img(I.logo_kiri)}<div>${b}<p class="al">${e([I.alamat,I.alamat2].filter(Boolean).join('\n'))}</p></div>${img(I.logo_kanan)}</div>`}
 let kepsek={};
