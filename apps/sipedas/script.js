@@ -1162,7 +1162,7 @@
 		}
 
 		// --- HELPER: Buat Blok TTD ---
-		function buatTTD(dataSekolah) {
+		function buatTTD(dataSekolah, adaSortir) {
 			const today  = new Date();
 			const tglTTD = `${today.getDate()} ${['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'][today.getMonth()]} ${today.getFullYear()}`;
 			
@@ -1172,7 +1172,11 @@
 			const jabatan = userAktif.status       || 'Guru';
 
 			return `
-			<div class="blok-ttd">
+			<div class="blok-ttd" style="display:flex;justify-content:space-between;align-items:flex-start;gap:20px;">
+				<div style="flex:0 1 55%;text-align:left;font-family:Arial,Helvetica,sans-serif;font-size:10px;line-height:1.5;">
+					<b>Catatan:</b><br>H = Hadir, A = Alpa (tanpa keterangan), S = Sakit, I = Izin.
+					${adaSortir ? '<br>Sortir nama: diurutkan dari siswa yang paling sering tidak hadir (A+S+I) sampai yang paling rajin hadir. Jika jumlahnya sama, Alpa terbanyak didahulukan.' : ''}
+				</div>
 				<div class="ttd-box">
 					<div>${SUPERAPP_KOTA()}, ${window.tglCetak(tglTTD)}</div>
 					<div style="margin-top:4px;">${jabatan},</div>
@@ -1236,6 +1240,14 @@
 		// GRAFIK CETAK (vektor SVG, hanya dipakai di lembar cetak)
 		// =========================================================================
 		const GC_NAVY = '#0f1e32';
+		const GC_WARNA = { H: '#27ae60', A: '#e74c3c', S: '#2980b9', I: '#f39c12' };
+		// Tabel sortir: paling sering tidak hadir di atas, paling rajin di bawah
+		function gcSortir(data, judul) {
+			const urut = [...data].sort((a, b) => b.tidak - a.tidak || b.A - a.A || a.H / a.total - b.H / b.total || a.nama.localeCompare(b.nama));
+			return `<div style="margin-top:14px;font-family:Arial,Helvetica,sans-serif;"><b style="font-size:12px;">${judul}</b>
+				<table class="tabel-cetak" style="margin-top:4px;"><thead><tr>${['No','Nama Siswa','L/P','Hadir','Alpa','Sakit','Izin','Tidak Hadir','% Hadir'].map(k => `<th>${k}</th>`).join('')}</tr></thead>
+				<tbody>${urut.map((d, i) => `<tr style="break-inside:avoid;page-break-inside:avoid;"><td>${i + 1}</td><td style="text-align:left;">${d.nama}</td><td>${d.lp}</td><td>${d.H}</td><td>${d.A}</td><td>${d.S}</td><td>${d.I}</td><td>${d.tidak}</td><td>${gcPersen(d.H, d.total)}</td></tr>`).join('')}</tbody></table></div>`;
+		}
 		const gcTeks = (x, y, t, o = {}) => `<text x="${x}" y="${y}" font-size="${o.uk || 12}" font-weight="${o.tebal ? 'bold' : 'normal'}" text-anchor="${o.rata || 'start'}" fill="${o.warna || GC_NAVY}">${t}</text>`;
 		const gcKotak = (x, y, w, h, c) => `<rect x="${x}" y="${y}" width="${Math.max(0, w)}" height="${Math.max(0, h)}" fill="${c}"/>`;
 		const gcSvg = (tinggi, isi, lebar = 700) => `<svg viewBox="0 0 ${lebar} ${tinggi}" style="width:100%;height:auto;display:block;">${isi}</svg>`;
@@ -1246,7 +1258,7 @@
 			const w = (lebar - 10 * (kartu.length - 1)) / kartu.length;
 			return gcSvg(62, kartu.map(([label, angka], n) => {
 				const x = n * (w + 10);
-				return gcKotak(x, 0, w, 62, '#e8ebf0') + gcKotak(x, 0, w, 4, GC_NAVY)
+				return gcKotak(x, 0, w, 62, '#e8ebf0') + gcKotak(x, 0, w, 4, ({ 'Persentase Hadir': GC_WARNA.H, Izin: GC_WARNA.I, Sakit: GC_WARNA.S, Alpa: GC_WARNA.A })[label] || GC_WARNA.S)
 					+ gcTeks(x + w / 2, 35, angka, { uk: 22, tebal: true, rata: 'middle' })
 					+ gcTeks(x + w / 2, 52, label, { uk: 11, rata: 'middle', warna: '#646464' });
 			}).join(''), lebar);
@@ -1268,7 +1280,7 @@
 			const slot = 700 / Math.max(kunci.length, 12);
 			return gcSvg(150, kunci.map((k, n) => {
 				const h = 100 * data[k].H / data[k].total, x = n * slot;
-				return gcKotak(x + slot * 0.2, 125 - h, slot * 0.6, h, GC_NAVY)
+				return gcKotak(x + slot * 0.2, 125 - h, slot * 0.6, h, GC_WARNA.H)
 					+ gcTeks(x + slot / 2, 120 - h, gcPersen(data[k].H, data[k].total), { uk: 10, tebal: true, rata: 'middle' })
 					+ gcTeks(x + slot / 2, 141, `${NAMA[Number(k.slice(5)) - 1]} ${k.slice(2, 4)}`, { uk: 10, rata: 'middle' });
 			}).join('') + gcKotak(0, 125, 700, 1, '#646464'));
@@ -1276,7 +1288,7 @@
 
 		function gcDonat(H, I, S, A, lebar = 700) {
 			const total = H + I + S + A, keliling = 2 * Math.PI * 55;
-			const bagian = [['Hadir', H, GC_NAVY], ['Izin', I, '#80a0c4'], ['Sakit', S, '#bed0e4'], ['Alpa', A, '#b41414']];
+			const bagian = [['Hadir', H, GC_WARNA.H], ['Izin', I, GC_WARNA.I], ['Sakit', S, GC_WARNA.S], ['Alpa', A, GC_WARNA.A]];
 			let geser = 0, isi = '';
 			bagian.forEach(([nama, v, c], n) => {
 				const p = total ? keliling * v / total : 0;
@@ -1336,7 +1348,7 @@
 		function gcLaporanBulanan(siswa, mapHarian, jumlahHari, judul) {
 			const hari = {};
 			const data = siswa.map(s => {
-				const d = { nama: s.nama_siswa, H: 0, I: 0, S: 0, A: 0 };
+				const d = { nama: s.nama_siswa, lp: lpSingkat(s.kelamin), H: 0, I: 0, S: 0, A: 0 };
 				for (let t = 1; t <= jumlahHari; t++) {
 					const st = (mapHarian[s.nisn] || {})[t];
 					if (!['H', 'I', 'S', 'A'].includes(st)) continue;
@@ -1354,22 +1366,18 @@
 			const slot = 1050 / jumlahHari;
 			const harian = gcSvg(150, tgl.map((t, n) => {
 				const h = 100 * hari[t].H / hari[t].total, x = n * slot;
-				return gcKotak(x + slot * 0.18, 128 - h, slot * 0.64, h, GC_NAVY)
+				return gcKotak(x + slot * 0.18, 128 - h, slot * 0.64, h, GC_WARNA.H)
 					+ gcTeks(x + slot / 2, 123 - h, Math.round(h) + '%', { uk: 10, tebal: true, rata: 'middle' })
 					+ gcTeks(x + slot / 2, 144, t, { uk: 11, rata: 'middle' });
 			}).join('') + gcKotak(0, 128, 1050, 1, '#646464'), 1050);
 
-			const p = gcPeringkat(data, 5, false);
 			const kolom = (lebar, isi) => `<div style="width:${lebar};">${isi}</div>`;
 			return `<div style="break-before:page;page-break-before:always;">
 				<div class="judul-laporan"><h3>GRAFIK KEHADIRAN SISWA</h3><p>${judul}</p></div>
 				${gcKartu([['Siswa', data.length], ['Persentase Hadir', gcPersen(H, H + I + S + A)], ['Izin', I], ['Sakit', S], ['Alpa', A]], 1050)}
 				${gcBlok('A. PERSENTASE KEHADIRAN PER TANGGAL', harian)}
-				<div style="display:flex;gap:14px;align-items:flex-start;break-inside:avoid;page-break-inside:avoid;">
-					${kolom('26%', gcBlok('B. PROPORSI KEHADIRAN', gcDonat(H, I, S, A, 340)))}
-					${kolom('40%', gcBlok('C. PALING SERING TIDAK HADIR', p.absen))}
-					${kolom('34%', gcBlok('D. PALING SERING HADIR', p.rajin))}
-				</div>
+				${kolom('340px', gcBlok('B. PROPORSI KEHADIRAN', gcDonat(H, I, S, A, 340)))}
+				${gcSortir(data, 'C. URUTAN SISWA: PALING SERING TIDAK HADIR SAMPAI PALING RAJIN')}
 			</div>`;
 		}
 
@@ -1409,18 +1417,18 @@
 		}
 
 		// Grafik dan daftar siswa untuk Rekap Kelas
-		function gcLaporanKelas(siswa, rekapMap, tren, semuaKelas) {
+		function gcLaporanKelas(siswa, rekapMap, tren, semuaKelas, untukCetak) {
 			const namaKelas = id => (dataKelas.find(k => k.id_kelas == id) || {}).nama_kelas || '-';
 			const data = siswa.filter(s => rekapMap[s.nisn]).map(s => {
 				const d = rekapMap[s.nisn];
-				return { ...d, nama: s.nama_siswa, id: s.id_kelas, kelas: namaKelas(s.id_kelas), tidak: d.I + d.S + d.A, total: d.H + d.I + d.S + d.A };
+				return { ...d, nama: s.nama_siswa, lp: lpSingkat(s.kelamin), id: s.id_kelas, kelas: namaKelas(s.id_kelas), tidak: d.I + d.S + d.A, total: d.H + d.I + d.S + d.A };
 			}).filter(d => d.total);
 			if (!data.length) return '';
 			const jml = k => data.reduce((a, d) => a + d[k], 0);
 			const H = jml('H'), I = jml('I'), S = jml('S'), A = jml('A'), total = jml('total');
 
 			let html = gcBlok('A. GRAFIK KEHADIRAN', gcKartu([['Siswa', data.length], ['Persentase Hadir', gcPersen(H, total)], ['Izin', I], ['Sakit', S], ['Alpa', A]]));
-			const status = [['Hadir', H, GC_NAVY], ['Izin', I, '#80a0c4'], ['Sakit', S, '#80a0c4'], ['Alpa', A, '#b41414']];
+			const status = [['Hadir', H, GC_WARNA.H], ['Izin', I, GC_WARNA.I], ['Sakit', S, GC_WARNA.S], ['Alpa', A, GC_WARNA.A]];
 			const maks = Math.max(H, I, S, A);
 			html += gcBlok('A.1 Rekap Status Kehadiran', gcBatang(status.map(([n, v, c]) => [n, v, `${v} (${gcPersen(v, total)})`, c]), maks * 1.0));
 			html += gcBlok('A.2 Persentase Kehadiran per Bulan', gcTren(tren));
@@ -1428,13 +1436,11 @@
 				const per = {};
 				data.forEach(d => { const k = per[d.kelas] || (per[d.kelas] = { H: 0, total: 0 }); k.H += d.H; k.total += d.total; });
 				const urut = Object.entries(per).sort((a, b) => b[1].H / b[1].total - a[1].H / a[1].total);
-				html += gcBlok('A.3 Persentase Kehadiran per Kelas', gcBatang(urut.map(([n, v]) => [n, v.H / v.total, gcPersen(v.H, v.total)]), 1));
+				html += gcBlok('A.3 Persentase Kehadiran per Kelas', gcBatang(urut.map(([n, v]) => [n, v.H / v.total, gcPersen(v.H, v.total), GC_WARNA.H]), 1));
 			}
 
-			const p = gcPeringkat(data, 10, true);
-			html += gcBlok('B. SISWA PALING SERING TIDAK HADIR', p.absen);
-			if (p.rajin) html += gcBlok('C. SISWA PALING SERING HADIR', p.rajin);
-			return html;
+			if (!semuaKelas) return html + gcSortir(data, 'B. URUTAN SISWA: PALING SERING TIDAK HADIR SAMPAI PALING RAJIN');
+			return untukCetak ? html : html + '<div style="margin-top:10px;font-style:italic;">Pilih satu kelas untuk menampilkan tabel sortir siswa.</div>';
 		}
 
 		// --- HELPER: Ambil data sekolah ---
@@ -1508,6 +1514,10 @@
 				Swal.fire('Info', 'Isi kolom "Dari Tanggal" untuk menentukan bulan.', 'info'); return;
 			}
 
+			const tglSampai = document.getElementById('rekap-tgl-akhir').value;
+			if (tglSampai && tglSampai.slice(0, 7) !== tglMulai.slice(0, 7)) {
+				Swal.fire('Perhatian', 'Cetak Absen Bulanan hanya untuk 1 bulan. Samakan bulan "Dari Tanggal" dan "Sampai Tanggal", atau gunakan Cetak Rekap 3/6 Bulan.', 'warning'); return;
+			}
 			showLoader("Menyiapkan Preview Bulanan...");
 			const dataSekolah = await getDataSekolah();
 			hideLoader();
@@ -1560,7 +1570,7 @@
 					<td>${idx + 1}</td>
 					<td>${s.nisn}</td>
 					<td class="nama-col">${s.nama_siswa}</td>
-					<td>${s.kelamin || ''}</td>
+					<td>${lpSingkat(s.kelamin)}</td>
 					${tdTgl}
 					<td style="font-weight:bold;color:green;">${H}</td>
 					<td style="font-weight:bold;color:orange;">${I}</td>
@@ -1589,11 +1599,8 @@
 				</thead>
 				<tbody>${barisSiswa}</tbody>
 			</table>
-			<div style="margin-top:8px;font-size:10px;">
-				Keterangan: H = Hadir &nbsp; I = Izin &nbsp; S = Sakit &nbsp; A = Alpa
-			</div>
-			<div class="ttd-halaman-akhir">${buatTTD(dataSekolah)}</div>
-			${gcLaporanBulanan(siswaKelas, mapHarian, jumlahHari, `Kelas: ${namaKelas} &nbsp;|&nbsp; Bulan: ${namaBulan} ${thn}`)}`;
+			${gcLaporanBulanan(siswaKelas, mapHarian, jumlahHari, `Kelas: ${namaKelas} &nbsp;|&nbsp; Bulan: ${namaBulan} ${thn}`)}
+			<div class="ttd-halaman-akhir">${buatTTD(dataSekolah, true)}</div>`;
 
 			tampilkanPreview(`Absen Bulanan — ${namaKelas} — ${namaBulan} ${thn}`, html, 'landscape');
 		}
@@ -1601,7 +1608,157 @@
 		// =========================================================================
 		// LAPORAN 2: REKAP RINGKAS PER KELAS (PORTRAIT)
 		// =========================================================================
-		async function cetakRekapKelas() {
+		// =========================================================================
+// LAPORAN: REKAP 3 / 6 BULAN (LANDSCAPE) + GRAFIK
+// =========================================================================
+// Jenis kelamin di cetakan cukup L atau P
+function lpSingkat(nilai) {
+    const t = String(nilai || '').trim().toLowerCase();
+    if (/^(l|laki|pria)/.test(t)) return 'L';
+    if (/^(p$|pr$|perempuan|wanita)/.test(t)) return 'P';
+    return String(nilai || '').trim();
+}
+
+async function lanjutSemuaKelas() {
+    const r = await Swal.fire({ icon: 'warning', title: 'Semua Kelas dipilih', text: 'Tabel sortir siswa hanya dibuat per kelas. Pilih satu kelas agar tabelnya tampil.',
+        showCancelButton: true, confirmButtonText: 'Cetak tanpa tabel sortir', cancelButtonText: 'Pilih kelas dulu' });
+    return r.isConfirmed;
+}
+
+async function cetakRekapPeriode() {
+    const idKelas = document.getElementById('rekap-kelas').value;
+    const kini = new Date();
+    if (idKelas === 'ALL' && !(await lanjutSemuaKelas())) return;
+    const awalSemester = `${kini.getFullYear()}-${kini.getMonth() >= 6 ? '07' : '01'}`;
+    const pilih = await Swal.fire({
+        title: 'Rekap 3 / 6 Bulan',
+        html: `<select id="rp-jumlah" class="swal2-select"><option value="3">3 Bulan</option><option value="6">6 Bulan (1 Semester)</option></select>
+               <div style="margin-top:8px">Mulai bulan</div><input type="month" id="rp-awal" class="swal2-input" value="${awalSemester}">`,
+        showCancelButton: true, confirmButtonText: 'Tampilkan', cancelButtonText: 'Batal',
+        preConfirm: () => {
+            const awal = document.getElementById('rp-awal').value;
+            if (!/^\d{4}-\d{2}$/.test(awal)) { Swal.showValidationMessage('Pilih bulan awal.'); return false; }
+            return { jumlah: Number(document.getElementById('rp-jumlah').value), awal };
+        }
+    });
+    if (!pilih.isConfirmed) return;
+    showLoader("Menyiapkan Rekap...");
+    if (!waktuData) {
+        const res = await fetchBackend('read', { sheetName: 'Absen' });
+        if (res.success) dataSemuaAbsen = res.data;
+    }
+    const dataSekolah = await getDataSekolah();
+    hideLoader();
+
+    const NAMA = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+    const [thn, bln] = pilih.value.awal.split('-').map(Number);
+    const bulan = Array.from({ length: pilih.value.jumlah }, (_, i) => {
+        const d = new Date(thn, bln - 1 + i, 1);
+        return { kunci: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, nama: `${NAMA[d.getMonth()]} ${d.getFullYear()}` };
+    });
+    const akhir = bulan[bulan.length - 1].kunci;
+    const tglMulai = `${bulan[0].kunci}-01`, tglAkhir = `${akhir}-31`;
+    const periode = `${bulan[0].nama} s/d ${bulan[bulan.length - 1].nama}`;
+
+    const KODE = ['H','A','S','I'];
+    const STATUS = { Hadir: 'H', Alpa: 'A', Sakit: 'S', Izin: 'I' };
+    const rekap = {}; // rekap[nisn][bulan] = {H,A,S,I}
+    dataSemuaAbsen.forEach(row => {
+        if (row.nisn !== 'JSON_DATA') return;
+        const tgl = normalisasiTanggal(row.tanggal);
+        if (tgl < tglMulai || tgl > tglAkhir) return;
+        if (idKelas !== 'ALL' && row.id_kelas != idKelas) return;
+        try {
+            JSON.parse(row.status).forEach(item => {
+                const k = STATUS[item.status]; if (!k) return;
+                const r = rekap[item.nisn] || (rekap[item.nisn] = {});
+                const m = r[tgl.slice(0, 7)] || (r[tgl.slice(0, 7)] = { H:0, A:0, S:0, I:0 });
+                m[k]++;
+            });
+        } catch (e) {}
+    });
+    const siswa = siswaLaporan(idKelas, tglMulai, tglAkhir).filter(s => rekap[s.nisn])
+        .sort((a, b) => a.nama_siswa.localeCompare(b.nama_siswa));
+    if (!siswa.length) { Swal.fire('Info', 'Belum ada data absen pada periode tersebut.', 'info'); return; }
+
+    const nol = () => ({ H:0, A:0, S:0, I:0 });
+    const perBulan = bulan.map(nol), semua = nol();
+    const sel = o => KODE.map(k => `<td>${o ? o[k] : '-'}</td>`).join('');
+    const selTotal = t => sel(t) + `<td>${t.H + t.A + t.S + t.I}</td>`;
+    const baris = siswa.map((s, n) => {
+        const total = nol();
+        const kolom = bulan.map((b, i) => {
+            const m = rekap[s.nisn][b.kunci];
+            if (m) KODE.forEach(k => { total[k] += m[k]; perBulan[i][k] += m[k]; semua[k] += m[k]; });
+            return sel(m);
+        }).join('');
+        return `<tr><td>${n + 1}</td><td class="rp-nama">${s.nama_siswa}</td><td>${s.nisn}</td><td>${lpSingkat(s.kelamin)}</td>${kolom}${selTotal(total)}</tr>`;
+    }).join('');
+
+    // Grafik batang H-A-S-I per bulan (SVG, ikut tercetak)
+    const WARNA = { H:'#27ae60', A:'#e74c3c', S:'#2980b9', I:'#f39c12' };
+    const maks = Math.max(1, ...perBulan.flatMap(o => KODE.map(k => o[k])));
+    const lebar = 1000 / bulan.length;
+    const batang = perBulan.map((o, i) => KODE.map((k, j) => {
+        const t = o[k] / maks * 150, x = i * lebar + lebar / 2 - 62 + j * 32;
+        return `<rect x="${x}" y="${170 - t}" width="28" height="${t}" fill="${WARNA[k]}"/>
+                <text x="${x + 14}" y="${165 - t}" font-size="11" text-anchor="middle">${o[k]}</text>`;
+    }).join('') + `<text x="${i * lebar + lebar / 2}" y="188" font-size="12" text-anchor="middle">${bulan[i].nama}</text>`).join('');
+    const legenda = [['H','Hadir'],['A','Alpa'],['S','Sakit'],['I','Izin']].map(([k, t], i) =>
+        `<rect x="${350 + i * 80}" y="200" width="12" height="12" fill="${WARNA[k]}"/><text x="${367 + i * 80}" y="210" font-size="12">${t}</text>`).join('');
+
+    // Lebar (%) kolom identitas; sisanya dibagi rata ke semua kolom angka
+    const lebarTetap = bulan.length > 3 ? [2.5, 18.5, 8, 2] : [3, 27, 10, 2];
+    const jumlahAngka = bulan.length * 4 + 5;
+    const lebarAngka = (100 - lebarTetap.reduce((a, b) => a + b, 0)) / jumlahAngka;
+    const kolomLebar = '<colgroup>' + lebarTetap.concat(Array(jumlahAngka).fill(lebarAngka))
+        .map(w => `<col style="width:${w}%">`).join('') + '</colgroup>';
+
+    const dataSortir = siswa.map(s => {
+        const t = nol();
+        bulan.forEach(b => { const m = rekap[s.nisn][b.kunci]; if (m) KODE.forEach(k => t[k] += m[k]); });
+        return { ...t, nama: s.nama_siswa, lp: lpSingkat(s.kelamin), tidak: t.A + t.S + t.I, total: t.H + t.A + t.S + t.I };
+    });
+    const kelas = idKelas !== 'ALL' ? dataKelas.find(k => k.id_kelas == idKelas) : null;
+    const namaKelas = kelas ? kelas.nama_kelas : 'Semua Kelas';
+    const html = `
+    <style>
+        .rekap-periode, .rekap-periode * { font-family: Arial, Helvetica, sans-serif !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .rekap-periode table.rp { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: ${bulan.length > 3 ? 8 : 10}px; color: #000; }
+        .rekap-periode table.rp th, .rekap-periode table.rp td { border: 1px solid #000; padding: 2px 1px; text-align: center; min-width: 0 !important; overflow-wrap: anywhere; }
+        .rekap-periode table.rp th { background: #e5e7eb; }
+        .rekap-periode table.rp td.rp-nama { text-align: left; padding-left: 3px; }
+        .rekap-periode tr, .rekap-periode .rp-grafik { break-inside: avoid; page-break-inside: avoid; }
+    </style>
+    <div class="rekap-periode">
+        ${buatKop(dataSekolah)}
+        <div class="judul-laporan">
+            <h3>REKAPITULASI KEHADIRAN SISWA ${bulan.length} BULAN</h3>
+            <p>Kelas: ${namaKelas}${kelas && kelas.nama_wali_kelas ? ' | Wali Kelas: ' + kelas.nama_wali_kelas : ''}</p>
+            <p>Periode: ${periode}</p>
+        </div>
+        <table class="rp">
+            ${kolomLebar}
+            <thead>
+                <tr><th rowspan="2">No</th><th rowspan="2">Nama</th><th rowspan="2">NISN</th><th rowspan="2">L/P</th>
+                    ${bulan.map(b => `<th colspan="4">${b.nama}</th>`).join('')}<th colspan="5">TOTAL</th></tr>
+                <tr>${bulan.map(() => KODE.map(k => `<th>${k}</th>`).join('')).join('')}${KODE.map(k => `<th>${k}</th>`).join('')}<th>Jml</th></tr>
+            </thead>
+            <tbody>${baris}
+                <tr style="font-weight:bold"><td colspan="4">JUMLAH</td>${perBulan.map(sel).join('')}${selTotal(semua)}</tr>
+            </tbody>
+        </table>
+        <div class="rp-grafik" style="margin-top:14px;text-align:center">
+            <b style="font-size:12px">Grafik Kehadiran per Bulan</b>
+            <svg viewBox="0 0 1000 218" style="width:100%;height:auto">${batang}<line x1="0" y1="170" x2="1000" y2="170" stroke="#000"/>${legenda}</svg>
+        </div>
+        ${idKelas === 'ALL' ? '' : gcSortir(dataSortir, 'Urutan Siswa: Paling Sering Tidak Hadir sampai Paling Rajin')}
+        <div class="ttd-halaman-akhir">${buatTTD(dataSekolah, idKelas !== 'ALL')}</div>
+    </div>`;
+    tampilkanPreview(`Rekap ${bulan.length} Bulan — ${namaKelas} — ${periode}`, html, 'landscape');
+}
+
+async function cetakRekapKelas() {
 			const idKelas  = document.getElementById('rekap-kelas').value;
 			const tglMulai = document.getElementById('rekap-tgl-mulai').value;
 			const tglAkhir = document.getElementById('rekap-tgl-akhir').value;
@@ -1610,6 +1767,7 @@
 				Swal.fire('Info', 'Pilih rentang tanggal terlebih dahulu.', 'info'); return;
 			}
 
+			if (idKelas === 'ALL' && !(await lanjutSemuaKelas())) return;
 			showLoader("Menyiapkan Preview Rekap Kelas...");
 			const dataSekolah = await getDataSekolah();
 			hideLoader();
@@ -1655,7 +1813,7 @@
 					<td>${no++}</td>
 					<td>${s.nisn}</td>
 					<td class="nama-col">${s.nama_siswa}</td>
-					<td>${s.kelamin || ''}</td>
+					<td>${lpSingkat(s.kelamin)}</td>
 					<td style="color:green;font-weight:bold;">${d.H}</td>
 					<td style="color:orange;font-weight:bold;">${d.I}</td>
 					<td style="color:blue;font-weight:bold;">${d.S}</td>
@@ -1687,8 +1845,8 @@
 				</thead>
 				<tbody>${baris}</tbody>
 			</table>
-			${gcLaporanKelas(siswaTampil, rekapMap, tren, idKelas === 'ALL')}
-			<div class="ttd-halaman-akhir">${buatTTD(dataSekolah)}</div>`;
+			${gcLaporanKelas(siswaTampil, rekapMap, tren, idKelas === 'ALL', true)}
+			<div class="ttd-halaman-akhir">${buatTTD(dataSekolah, idKelas !== 'ALL')}</div>`;
 
 			tampilkanPreview(`Rekap Kelas — ${namaKelas} — ${periodeStr}`, html, 'portrait');
 		}
@@ -1794,7 +1952,7 @@
 				<div><span style="display:inline-block;width:130px;">Nama Siswa</span> : <strong>${siswa.nama_siswa}</strong></div>
 				<div><span style="display:inline-block;width:130px;">NISN</span> : ${siswa.nisn}</div>
 				<div><span style="display:inline-block;width:130px;">Kelas</span> : ${namaKelas}</div>
-				<div><span style="display:inline-block;width:130px;">Jenis Kelamin</span> : ${siswa.kelamin || '-'}</div>
+				<div><span style="display:inline-block;width:130px;">Jenis Kelamin</span> : ${lpSingkat(siswa.kelamin) || '-'}</div>
 			</div>
 
 			<table class="tabel-cetak">
@@ -2758,7 +2916,7 @@
                 <div><span style="display:inline-block;width:130px;">Nama Siswa</span>: <strong>${siswa.nama_siswa}</strong></div>
                 <div><span style="display:inline-block;width:130px;">NISN</span>: ${siswa.nisn}</div>
                 <div><span style="display:inline-block;width:130px;">Kelas</span>: ${namaKelas}</div>
-                <div><span style="display:inline-block;width:130px;">Jenis Kelamin</span>: ${siswa.kelamin||'-'}</div>
+                <div><span style="display:inline-block;width:130px;">Jenis Kelamin</span>: ${lpSingkat(siswa.kelamin) || '-'}</div>
             </div>
             <table class="tabel-cetak">
                 <thead><tr><th width="5%">No</th><th width="25%">Tanggal</th><th width="15%">Status</th><th width="55%">Keterangan</th></tr></thead>
