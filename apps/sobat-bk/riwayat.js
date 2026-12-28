@@ -170,7 +170,7 @@
     // AUM: semua bidang, urut dari persentase tertinggi.
     if (d.aum) o.aum = d.aum.map(function (a) {
       return baris("Hasil AUM", a.tanggal, "", a.bidang.slice().sort(function (p, q) { return q.pct - p.pct; }).map(function (b) {
-        var pct = Number(b.pct) || 0, ket = pct >= 60 ? "Tinggi (Prioritas)" : pct >= 30 ? "Sedang (Perhatian)" : "Rendah (Stabil)";
+        var pct = Number(b.pct) || 0, ket = pct >= 71 ? "Tinggi" : pct >= 41 ? "Sedang" : "Rendah";
         return garis(esc(b.nama), pct + "%" + (b.jumlah == null ? "" : ", " + esc(b.jumlah) + " masalah") + ", " + ket, pct);
       }).join(""));
     });

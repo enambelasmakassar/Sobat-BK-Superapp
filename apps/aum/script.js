@@ -424,10 +424,9 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
             let dist = {"Pribadi":0,"Sosial":0,"Belajar":0,"Karier":0};
             data.forEach(h=>{
                 try{let d=JSON.parse(h.Skor_Akhir).top3[0];if(d){
-                    if(d.bidang.includes("Kesehatan")||d.bidang.includes("Spiritual")) dist.Pribadi++;
-                    else if(d.bidang.includes("Teman")||d.bidang.includes("Keluarga")||d.bidang.includes("Digital")) dist.Sosial++;
-                    else if(d.bidang.includes("Belajar")||d.bidang.includes("Hambatan")||d.bidang.includes("Motivasi")) dist.Belajar++;
-                    else dist.Karier++;
+                    // Bidang ditentukan dari kode (PRB, SOS, BLJ, KAR)
+                    const nama={PRB:"Pribadi",SOS:"Sosial",BLJ:"Belajar",KAR:"Karier"}[String(d.kode).slice(0,3)];
+                    if(nama) dist[nama]++;
                 }}catch(e){}
             });
             return dist;
@@ -723,14 +722,124 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 
         const modTkn=new bootstrap.Modal(document.getElementById('modalToken'));
 
-        function renderTblToken() {
+        // ===== Token: daftar pilihan, massal, status, hapus =====
+function daftarKelas() {
+    const m = new Map();
+    dbSiswa.forEach(x => { if (x.Kelas && x.ID_Tingkat) m.set(x.Kelas, x.ID_Tingkat); });
+    return [...m].map(([kelas, tingkat]) => ({ kelas, tingkat })).sort((a, b) => a.kelas.localeCompare(b.kelas, 'id', { numeric: true }));
+}
+function opsiTingkat(awal) {
+    return `<option value="">${awal}</option>` + dbTingkat.map(x => `<option value="${x.ID_Tingkat}">${x.Nama_Tingkat || x.ID_Tingkat}</option>`).join('');
+}
+function isiPilihanTingkat(nilai) {
+    const el = document.getElementById('frmTingkat');
+    el.innerHTML = opsiTingkat('— Pilih Tingkatan —'); el.value = nilai;
+}
+function isiPilihanKelas(tingkat, nilai = '') {
+    const list = daftarKelas().filter(k => k.tingkat === tingkat).map(k => k.kelas);
+    if (nilai && !list.includes(nilai)) list.push(nilai); // token lama tetap bisa diedit
+    const el = document.getElementById('frmKelas');
+    el.innerHTML = '<option value="">— Pilih Kelas —</option>' + list.map(k => `<option>${k}</option>`).join('');
+    el.value = nilai;
+}
+async function muatUlangToken() {
+    dbTokens = (await fetchAPI("read&sheet=Token Kelas")).data || [];
+    renderTblToken();
+}
+async function bukaTokenMassal() {
+    const tahun = (dbTahun.find(t => t.Status === 'Aktif') || {}).ID_Tahun;
+    if (!tahun) return Swal.fire('Error', 'Belum ada Tahun Ajaran yang Aktif.', 'error');
+    const p = await Swal.fire({ title: 'Token Semua Kelas', html: `<select id="tm-tingkat" class="swal2-select">${opsiTingkat('Semua Tingkatan')}</select>`,
+        showCancelButton: true, confirmButtonText: 'Buat Token', cancelButtonText: 'Batal', preConfirm: () => ({ tingkat: document.getElementById('tm-tingkat').value }) });
+    if (!p.isConfirmed) return;
+    const sudah = new Set(dbTokens.filter(t => t.ID_Tahun === tahun).map(t => t.Nama_Kelas));
+    const dipakai = new Set(dbTokens.map(t => t.Token));
+    const rows = [], tanpaJenjang = [];
+    daftarKelas().filter(k => (!p.value.tingkat || k.tingkat === p.value.tingkat) && !sudah.has(k.kelas)).forEach(k => {
+        const jenjang = (dbTingkat.find(t => t.ID_Tingkat === k.tingkat) || {}).ID_Jenjang;
+        if (!jenjang) return tanpaJenjang.push(k.kelas);
+        let token; do { token = generateToken(); } while (dipakai.has(token));
+        dipakai.add(token);
+        rows.push({ Token: token, Nama_Kelas: k.kelas, ID_Tingkat: k.tingkat, ID_Jenjang: jenjang, ID_Tahun: tahun, Status: 'Aktif' });
+    });
+    const catatan = tanpaJenjang.length ? ` Dilewati karena tingkatnya belum punya Jenjang: ${tanpaJenjang.join(', ')}.` : '';
+    if (!rows.length) return Swal.fire('Info', 'Tidak ada kelas yang perlu dibuatkan token.' + catatan, 'info');
+    try {
+        loadShow("Membuat token...");
+        await fetchAPI('bulk_create', { sheet: 'Token Kelas', rows });
+        await muatUlangToken(); loadHide();
+        const jadi = rows.filter(r => dbTokens.some(t => t.Token === r.Token)).length;
+        Swal.fire(jadi === rows.length ? 'Berhasil' : 'Perhatian', `${jadi} dari ${rows.length} token dibuat.` + catatan, jadi === rows.length ? 'success' : 'warning');
+    } catch (e) { loadHide(); Swal.fire('Error', e.message, 'error'); }
+}
+function tokenTerpilih(satu) {
+    const kode = satu ? [satu] : [...document.querySelectorAll('.cek-token:checked')].map(x => x.value);
+    if (!kode.length) Swal.fire('Info', 'Centang token yang dimaksud terlebih dahulu.', 'info');
+    return dbTokens.filter(t => kode.includes(t.Token));
+}
+async function prosesToken(list, pesan, kerja) {
+    try {
+        loadShow(pesan);
+        for (const t of list) await kerja(t);
+        await muatUlangToken(); loadHide(); Swal.fire('Berhasil', `${list.length} token diproses.`, 'success');
+    } catch (e) { await muatUlangToken().catch(() => {}); loadHide(); Swal.fire('Error', e.message, 'error'); }
+}
+function ubahStatusToken(status) {
+    const list = tokenTerpilih();
+    if (list.length) prosesToken(list, "Menyimpan...", t => fetchAPI('update', { sheet: 'Token Kelas', id_column: 'Token', id_value: t.Token, data: { ...t, Status: status } }));
+}
+async function hapusToken(satu) {
+    const list = tokenTerpilih(satu);
+    if (!list.length) return;
+    const k = await Swal.fire({ icon: 'warning', title: `Hapus ${list.length} token?`, text: `Kelas: ${list.map(t => t.Nama_Kelas).join(', ')}. Tidak bisa dibatalkan.`,
+        showCancelButton: true, confirmButtonText: 'Hapus', cancelButtonText: 'Batal' });
+    if (k.isConfirmed) prosesToken(list, "Menghapus...", t => fetchAPI('delete', { sheet: 'Token Kelas', id_column: 'Token', id_value: t.Token }));
+}
+
+// ===== Hapus isian siswa =====
+let hasilDipilih = new Set(), hasilTersaring = [];
+function pilihSemuaIsian(ya) {
+    hasilDipilih = new Set(ya ? hasilTersaring.map(h => h.ID_Hasil) : []);
+    document.querySelectorAll('#tblHasil tbody input[type=checkbox]').forEach(x => x.checked = ya);
+}
+function hapusIsianTerpilih() {
+    if (!hasilDipilih.size) return Swal.fire('Info', 'Centang siswa terlebih dahulu.', 'info');
+    hapusIsian([...hasilDipilih]);
+}
+async function hapusIsian(ids) {
+    const list = dbHasil.filter(h => ids.includes(h.ID_Hasil));
+    if (!list.length) return;
+    const nama = list.map(h => { const x = dbSiswa.find(v => v.ID_Siswa === h.ID_Siswa) || {}; return `${x.Nama_Siswa || h.ID_Siswa} (${x.Kelas || '-'})`; });
+    const banyak = list.length > 1;
+    const k = await Swal.fire({ icon: 'warning', title: `Hapus isian ${list.length} siswa?`,
+        text: `${nama.slice(0, 10).join(', ')}${nama.length > 10 ? ', dan lainnya' : ''}. Jawaban dan hasil dihapus permanen, siswa bisa mengisi ulang.`,
+        input: banyak ? 'text' : undefined, inputPlaceholder: 'Ketik HAPUS',
+        preConfirm: v => { if (banyak && v !== 'HAPUS') { Swal.showValidationMessage('Ketik HAPUS untuk melanjutkan.'); return false; } return true; },
+        showCancelButton: true, confirmButtonText: 'Hapus', cancelButtonText: 'Batal' });
+    if (!k.isConfirmed) return;
+    try {
+        loadShow("Menghapus...");
+        await fetchAPI('hapus_isian', { daftar: list.map(h => ({ ID_Siswa: h.ID_Siswa, ID_Tahun: h.ID_Tahun })) });
+        dbHasil = (await fetchAPI("read&sheet=Hasil Skoring")).data || [];
+        hasilDipilih.clear();
+        ['filterNamaHasil', 'cariSiswaHasil'].forEach(id => document.getElementById(id).value = '');
+        renderTblHasil(); loadHide(); Swal.fire('Berhasil', 'Isian siswa dihapus.', 'success');
+    } catch (e) { loadHide(); Swal.fire('Error', e.message, 'error'); }
+}
+
+function renderTblToken() {
 			let b=document.querySelector('#tblToken tbody'); b.innerHTML="";
-			dbTokens.forEach((t,i)=>{
+			const flt=document.getElementById('filterTingkatToken'), pilih=flt.value;
+            flt.innerHTML='<option value="">— Semua Tingkatan —</option>'+dbTingkat.map(x=>`<option value="${x.ID_Tingkat}">${x.Nama_Tingkat||x.ID_Tingkat}</option>`).join('');
+            flt.value=pilih;
+            document.getElementById('pilihSemuaToken').checked=false;
+            dbTokens.filter(t=>!pilih||t.ID_Tingkat===pilih).forEach((t,i)=>{
 				const namaTkt = (dbTingkat.find(x=>x.ID_Tingkat===t.ID_Tingkat)||{}).Nama_Tingkat||t.ID_Tingkat;
 				const namaThn = (dbTahun.find(x=>x.ID_Tahun===t.ID_Tahun)||{}).Nama_Tahun||t.ID_Tahun;
 				const namaJnj = t.ID_Jenjang||'-';
 				b.innerHTML+=`<tr>
-					<td>${i+1}</td>
+					<td><input type="checkbox" class="cek-token" value="${t.Token}"></td>
+<td>${i+1}</td>
 					<td><span class="badge-token">${t.Token}</span></td>
 					<td style="font-weight:700;color:var(--ink-000);">${t.Nama_Kelas}</td>
 					<td>${namaTkt}</td>
@@ -741,6 +850,7 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 						<div style="display:flex;gap:6px;justify-content:flex-end;">
 							<button class="btn-edit-sm" onclick="bukaModalLihat('${t.Token}')"><i class="fas fa-eye me-1"></i>Lihat</button>
 							<button class="btn-edit-sm" onclick="bukaModalToken('Edit','${t.Token}')"><i class="fas fa-edit me-1"></i>Edit</button>
+<button class="btn-edit-sm" style="color:#B91C1C;" onclick="hapusToken('${t.Token}')"><i class="fas fa-trash"></i></button>
 						</div>
 					</td>
 				</tr>`;
@@ -763,15 +873,13 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 				document.getElementById('frmToken').value=d.Token;
 				document.getElementById('frmTokenAsli').value=d.Token; // simpan token ASLI, dipakai buat cari baris walau token diacak ulang
 				document.getElementById('frmToken').readOnly=true;
-				document.getElementById('frmKelas').value=d.Nama_Kelas;
-				document.getElementById('frmTingkat').value=d.ID_Tingkat;
+				isiPilihanTingkat(d.ID_Tingkat); isiPilihanKelas(d.ID_Tingkat, d.Nama_Kelas);
 				document.getElementById('frmStatus').value=d.Status;
 			} else {
 				document.getElementById('frmToken').value=generateToken();
 				document.getElementById('frmTokenAsli').value="";
 				document.getElementById('frmToken').readOnly=true;
-				document.getElementById('frmKelas').value="";
-				document.getElementById('frmTingkat').value="";
+				isiPilihanTingkat(""); isiPilihanKelas("");
 				document.getElementById('frmStatus').value="Aktif";
 			}
 			modTkn.show();
@@ -817,7 +925,8 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 
         function renderTblHasil() {
 			const thead = document.querySelector('#tblHasil thead tr');
-			thead.innerHTML=`<th>No.</th><th>Tanggal</th><th>Nama Siswa</th><th>Kelas</th><th>Masalah Tertinggi</th><th style="text-align:right;">Cetak</th>`;
+			hasilTersaring=dbHasil;
+            thead.innerHTML=`<th><input type="checkbox" id="pilihSemuaHasil" onchange="pilihSemuaIsian(this.checked)" title="Pilih semua yang tersaring"></th><th>No.</th><th>Tanggal</th><th>Nama Siswa</th><th>Kelas</th><th>Masalah Tertinggi</th><th style="text-align:right;">Cetak</th>`;
 
 			// Isi dropdown kelas
 			const selKelas = document.getElementById('filterKelasHasil');
@@ -828,7 +937,113 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 			buatPaginasi(dbHasil, renderTblHasilPage, 'infoHasil', 'btnHasil');
 		}
 
-        async function cetakPDF(id) {
+        // ===== Halaman grafik profil per siswa (digambar langsung di PDF) =====
+function gambarGrafikSiswa(doc, daftar, s, mTop, mLeft, mRight, bidangLayanan, strategi) {
+    const data = [...daftar].sort((a, b) => b.pct - a.pct);
+    if (!data.length) return;
+    doc.addPage("a4", "portrait");
+    const W = doc.internal.pageSize.getWidth(), lebar = W - mLeft - mRight, cx = mLeft + lebar / 2;
+    const warna = p => p >= 71 ? [220, 38, 38] : (p >= 41 ? [234, 179, 8] : [22, 163, 74]);
+    const huruf = (ukuran, gaya) => { doc.setFont(SUPERAPP_FONT, gaya || "normal"); doc.setFontSize(ukuran); doc.setTextColor(0, 0, 0); };
+    let y = mTop + 4;
+    huruf(12, "bold"); doc.text("GRAFIK PROFIL KEBUTUHAN SISWA", cx, y, { align: "center" });
+    huruf(9.5); doc.text(`${s.Nama_Siswa || "-"}  |  Kelas ${s.Kelas || "-"}`, cx, y + 5, { align: "center" });
+
+    // Kartu 3 prioritas
+    y += 9;
+    const lk = (lebar - 8) / 3;
+    data.slice(0, 3).forEach((d, i) => {
+        const x = mLeft + i * (lk + 4);
+        doc.setFillColor(248, 250, 252); doc.setDrawColor(203, 213, 225); doc.setLineWidth(0.2);
+        doc.rect(x, y, lk, 22, "FD");
+        doc.setFillColor(...warna(d.pct)); doc.rect(x, y, lk, 1.8, "F");
+        huruf(8); doc.text(`Prioritas ${i + 1}`, x + 3, y + 6.5);
+        huruf(13, "bold"); doc.text(`${d.pct}%`, x + lk - 3, y + 7.5, { align: "right" });
+        huruf(8.5, "bold"); doc.text(doc.splitTextToSize(String(d.bidang), lk - 6).slice(0, 3), x + 3, y + 12);
+    });
+
+    // Batang mendatar
+    y += 30;
+    huruf(10.5, "bold"); doc.text("Persentase per Bidang (sesuai urutan 12 bidang)", mLeft, y);
+    const tinggi = Math.min(6.6, 82 / data.length), xBar = mLeft + 62, lBar = lebar - 74;
+    y += 3;
+    // batang disusun sesuai urutan 12 bidang, bukan berdasarkan nilai
+    const urutanBidang = Object.keys(KAMUS_AUM);
+    const urut = [...daftar].sort((a, b) => urutanBidang.indexOf(a.kode) - urutanBidang.indexOf(b.kode));
+    urut.forEach((d, i) => {
+        const yy = y + i * tinggi;
+        huruf(7.5); doc.text(doc.splitTextToSize(`${d.kode}. ${d.bidang}`, 60)[0], mLeft, yy + tinggi * 0.65);
+        doc.setFillColor(241, 245, 249); doc.rect(xBar, yy + 1, lBar, tinggi - 2, "F");
+        doc.setFillColor(...warna(d.pct)); if (d.pct > 0) doc.rect(xBar, yy + 1, lBar * d.pct / 100, tinggi - 2, "F");
+        huruf(8, "bold"); doc.text(`${d.pct}%`, xBar + lBar + 2, yy + tinggi * 0.65);
+    });
+    y += data.length * tinggi + 5;
+    [[10, "Rendah (0-40%)"], [41, "Sedang (41-70%)"], [71, "Tinggi (71-100%)"]].forEach(([p, t], i) => {
+        const x = mLeft + 62 + i * 36;
+        doc.setFillColor(...warna(p)); doc.rect(x, y - 2.6, 3, 3, "F");
+        huruf(7.5); doc.text(t, x + 4.5, y);
+    });
+
+    // Radar
+    y += 8;
+    huruf(10.5, "bold"); doc.text("Diagram Radar Profil Siswa", mLeft, y);
+    const n = urut.length;
+    if (n >= 3) {
+        const R = 38, cy = y + R + 9;
+        const titik = (i, r) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
+        const poligon = (pts, gaya) => doc.lines(pts.slice(1).map((p, i) => [p[0] - pts[i][0], p[1] - pts[i][1]]), pts[0][0], pts[0][1], [1, 1], gaya, true);
+        const nilai = urut.map((d, i) => titik(i, R * d.pct / 100));
+        doc.setFillColor(219, 234, 254); poligon(nilai, "F");
+        doc.setDrawColor(203, 213, 225); doc.setLineWidth(0.2);
+        [25, 50, 75, 100].forEach(p => poligon(urut.map((_, i) => titik(i, R * p / 100)), "S"));
+        urut.forEach((d, i) => {
+            doc.line(cx, cy, ...titik(i, R));
+            const [tx, ty] = titik(i, R + 5);
+            huruf(7.5, "bold"); doc.text(String(d.kode), tx, ty + 1, { align: tx > cx + 2 ? "left" : (tx < cx - 2 ? "right" : "center") });
+        });
+        doc.setDrawColor(37, 99, 235); doc.setLineWidth(0.6); poligon(nilai, "S");
+        y = cy + R + 10;
+    }
+    huruf(9, "italic");
+    doc.text(doc.splitTextToSize(`Kesimpulan: area yang paling menonjol adalah ${data[0].bidang} (${data[0].pct}%). Kode pada radar sama dengan kode pada grafik batang.`, lebar), mLeft, y + 3);
+    // Halaman kedua: diagram bidang layanan dan strategi layanan
+    doc.addPage("a4", "portrait");
+    y = mTop + 4;
+    huruf(12, "bold"); doc.text("DIAGRAM BIDANG DAN STRATEGI LAYANAN", cx, y, { align: "center" });
+    huruf(9.5); doc.text(`${s.Nama_Siswa || "-"}  |  Kelas ${s.Kelas || "-"}`, cx, y + 5, { align: "center" });
+
+    // Bidang layanan (batas warna sama dengan tabel A: 41 dan 71)
+    y += 16;
+    huruf(10.5, "bold"); doc.text("A. Diagram Bidang Layanan (rata-rata)", mLeft, y);
+    const dasar = y + 68, slot = lebar / Math.max(1, bidangLayanan.length);
+    bidangLayanan.forEach((b, i) => {
+        const p = parseInt(b[2], 10) || 0, x = mLeft + i * slot, t = 52 * p / 100;
+        doc.setFillColor(...(p >= 71 ? [220, 38, 38] : (p >= 41 ? [234, 179, 8] : [22, 163, 74])));
+        if (p > 0) doc.rect(x + slot * 0.22, dasar - t, slot * 0.56, t, "F");
+        huruf(9, "bold"); doc.text(`${p}%`, x + slot / 2, dasar - t - 1.5, { align: "center" });
+        huruf(8.5); doc.text(doc.splitTextToSize(String(b[0]), slot - 4), x + slot / 2, dasar + 4.5, { align: "center" });
+    });
+    doc.setDrawColor(100, 116, 139); doc.setLineWidth(0.3); doc.line(mLeft, dasar, mLeft + lebar, dasar);
+    huruf(7.5); doc.text("Hijau: Rendah (0-40%)   Kuning: Sedang (41-70%)   Merah: Tinggi (71-100%)", cx, dasar + 14, { align: "center" });
+
+    // Strategi layanan
+    y = dasar + 26;
+    huruf(10.5, "bold"); doc.text("B. Diagram Strategi Layanan (kesesuaian)", mLeft, y);
+    y += 4;
+    const maksTinggi = doc.internal.pageSize.getHeight() - y - 20;
+    const h = Math.min(10, maksTinggi / Math.max(1, strategi.length)), xs = mLeft + 62, ls = lebar - 76;
+    strategi.forEach((d, i) => {
+        const yy = y + i * h;
+        huruf(8); doc.text(doc.splitTextToSize(String(d.nama), 59).slice(0, 2), mLeft, yy + h * 0.45);
+        doc.setFillColor(241, 245, 249); doc.rect(xs, yy + h * 0.18, ls, h * 0.55, "F");
+        doc.setFillColor(37, 99, 235); if (d.pct > 0) doc.rect(xs, yy + h * 0.18, ls * d.pct / 100, h * 0.55, "F");
+        huruf(8, "bold"); doc.text(`${d.pct}%`, xs + ls + 2, yy + h * 0.6);
+    });
+    if (!strategi.length) { huruf(9); doc.text("Belum ada data strategi layanan.", mLeft, y + 5); }
+    doc.setDrawColor(0, 0, 0); doc.setLineWidth(0.2);
+}
+
+async function cetakPDF(id) {
 			try {
 				loadShow("Persiapan Cetak PDF...");
 				const h = dbHasil.find(x => x.ID_Hasil === id);
@@ -841,15 +1056,15 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 				let totalPct = bdl.seluruh.reduce((acc, curr) => acc + parseInt(curr.pct), 0);
 				let rataRata = Math.round(totalPct / bdl.seluruh.length);
 				
-				let statusData = { label: "STABIL", color: [22, 163, 74] };
-				if (rataRata >= 71) statusData = { label: "KRISIS", color: [220, 38, 38] };
-				else if (rataRata >= 41) statusData = { label: "WASPADA", color: [202, 138, 4] };
+				let statusData = { label: "RENDAH", color: [22, 163, 74] };
+				if (rataRata >= 71) statusData = { label: "TINGGI", color: [220, 38, 38] };
+				else if (rataRata >= 41) statusData = { label: "SEDANG", color: [202, 138, 4] };
 				
 				const getBidangLayanan = (namaSub) => {
 					const teks = String(namaSub).toLowerCase();
-					if (teks.includes("kesehatan") || teks.includes("spiritual") || teks.includes("fisik") || teks.includes("mental") || teks.includes("moral")) return "Pribadi";
-					if (teks.includes("teman") || teks.includes("keluarga") || teks.includes("sosial") || teks.includes("digital") || teks.includes("asuh")) return "Sosial";
-					if (teks.includes("belajar") || teks.includes("waktu") || teks.includes("akademik") || teks.includes("literasi") || teks.includes("motivasi")) return "Belajar";
+					if (teks.includes("kesehatan") || teks.includes("spiritual") || teks.includes("fisik") || teks.includes("mental") || teks.includes("moral") || teks.includes("jasmani") || teks.includes("psikologis") || teks.includes("agama")) return "Pribadi";
+					if (teks.includes("teman") || teks.includes("keluarga") || teks.includes("sosial") || teks.includes("digital") || teks.includes("asuh") || teks.includes("pergaulan") || teks.includes("hubungan") || teks.includes("etika")) return "Sosial";
+					if (teks.includes("belajar") || teks.includes("waktu") || teks.includes("akademik") || teks.includes("literasi") || teks.includes("motivasi") || teks.includes("prestasi") || teks.includes("kebiasaan")) return "Belajar";
 					return "Karier";
 				};
 				
@@ -915,7 +1130,7 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 					}
 				});
 				
-				let dataTabelA = Object.keys(rekap4).map(k => { let avg = rekap4[k].count > 0 ? Math.round(rekap4[k].pct / rekap4[k].count) : 0; let ket = avg >= 60 ? "Tinggi (Prioritas)" : (avg >= 30 ? "Sedang (Perhatian)" : "Rendah (Stabil)"); return [k, rekap4[k].desc, `${avg}%`, ket]; });
+				let dataTabelA = Object.keys(rekap4).map(k => { let avg = rekap4[k].count > 0 ? Math.round(rekap4[k].pct / rekap4[k].count) : 0; let ket = avg >= 71 ? "Tinggi" : (avg >= 41 ? "Sedang" : "Rendah"); return [k, rekap4[k].desc, `${avg}%`, ket]; });
 				let dataKategori = Object.keys(mapKategori).map(k => ({nama:k, skor:Math.round(mapKategori[k]), pct:totalSkorYa > 0 ? Math.round((mapKategori[k]/totalSkorYa)*100) : 0})).sort((a,b)=>b.pct-a.pct);
 				let dataStrategi = Object.keys(mapStrategi).map(k => ({nama:k, skor:Math.round(mapStrategi[k]), pct:totalSkorYa > 0 ? Math.round((mapStrategi[k]/totalSkorYa)*100) : 0})).sort((a,b)=>b.pct-a.pct);
 				let topKat = dataKategori.length > 0 ? dataKategori[0] : {nama:"-", pct:0};
@@ -1021,6 +1236,7 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 				// =========================================================
 				// HALAMAN LANDSCAPE (KHUSUS BAGIAN C)
 				// =========================================================
+				gambarGrafikSiswa(doc, bdl.seluruh, s, mTop, mLeft, mRight, dataTabelA, dataStrategi);
 				doc.addPage("a4", "landscape");
 				currentWidth = doc.internal.pageSize.getWidth();
 				nY = mTop;
@@ -1286,20 +1502,8 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 						2: { halign: 'left', fontStyle: 'bold' } 
 					} 
 				});
+				tulisKeterangan(doc, doc.lastAutoTable.finalY + 6, mLeft, 0);
 
-				// =========================================================
-				// TANDA TANGAN GURU BK
-				// =========================================================
-				nY = doc.lastAutoTable.finalY + 10;
-				if (nY > (297 - mBottom - 30)) { doc.addPage("a4", "portrait"); nY = mTop; }
-				
-				doc.setFont(SUPERAPP_FONT, "normal"); doc.setFontSize(10);
-				const signX = currentWidth - mRight - 60;
-				doc.text(`${SUPERAPP_KOTA()}, ${formatTglTtd}`, signX, nY); 
-				doc.text("Guru Bimbingan dan Konseling,", signX, nY + 5);
-				doc.setFont(SUPERAPP_FONT, "bold"); doc.text(document.getElementById('guruProfileName').innerText, signX, nY + 25);
-				doc.setFont(SUPERAPP_FONT, "normal"); doc.text(SUPERAPP_SAYA(document.getElementById('guruProfileNIP').innerText.replace(/NI[PY][:.]\s*/i,'')), signX, nY + 30);
-				
 				window.open(doc.output('bloburl'), '_blank');
 				loadHide();
 			} catch (err) { 
@@ -1395,7 +1599,130 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 		// ================================================================
 		// CETAK PER TINGKATAN — Fungsi PDF
 		// ================================================================
-		async function cetakPDFTingkatan(idTingkat, idTahun) {
+		// ===== Halaman grafik laporan per kelas / per tingkatan =====
+function gambarGrafikKelompok(doc, o) {
+    const data = o.hasil.map(h => {
+        let b = {}; try { b = JSON.parse(h.Skor_Akhir); } catch (e) {}
+        const x = dbSiswa.find(v => v.ID_Siswa === h.ID_Siswa) || {};
+        const area = {}; (b.seluruh || []).forEach(a => area[a.kode] = a.pct);
+        const nilai = Object.values(area);
+        return { nama: x.Nama_Siswa || h.ID_Siswa, kelas: x.Kelas || '-', area, rata: nilai.length ? Math.round(nilai.reduce((p, q) => p + q, 0) / nilai.length) : null };
+    }).filter(d => d.rata !== null);
+    if (!data.length) return;
+    const kode = Object.keys(KAMUS_AUM);
+    const rataArea = list => kode.map(k => ({ kode: k, pct: list.length ? Math.round(list.reduce((t, d) => t + (d.area[k] || 0), 0) / list.length) : 0 }));
+    const warna = p => p >= 71 ? [220, 38, 38] : (p >= 41 ? [234, 179, 8] : [22, 163, 74]);
+    const muda = p => p >= 71 ? [254, 202, 202] : (p >= 41 ? [254, 240, 138] : [220, 252, 231]);
+    let W, H, L, cx, y;
+    const huruf = (ukuran, gaya) => { doc.setFont(SUPERAPP_FONT, gaya || "normal"); doc.setFontSize(ukuran); doc.setTextColor(0, 0, 0); };
+    const halaman = (judul, arah) => {
+        doc.addPage("a4", arah || "portrait");
+        W = doc.internal.pageSize.getWidth(); H = doc.internal.pageSize.getHeight(); L = W - 40; cx = W / 2; y = 24;
+        huruf(12, "bold"); doc.text(judul, cx, y, { align: "center" });
+        huruf(9.5); doc.text(o.sub, cx, y + 5, { align: "center" }); y += 16;
+    };
+    const subjudul = t => { huruf(10.5, "bold"); doc.text(t, 20, y); y += 4; };
+    const batang = (baris, tinggi, biru) => {
+        baris.forEach(([label, p]) => {
+            huruf(7.5); doc.text(doc.splitTextToSize(String(label), 60)[0], 20, y + tinggi * 0.65);
+            doc.setFillColor(241, 245, 249); doc.rect(82, y + 1, L - 74, tinggi - 2, "F");
+            doc.setFillColor(...(biru ? [37, 99, 235] : warna(p))); if (p > 0) doc.rect(82, y + 1, (L - 74) * Math.min(p, 100) / 100, tinggi - 2, "F");
+            huruf(8, "bold"); doc.text(`${p}%`, 84 + L - 74, y + tinggi * 0.65);
+            y += tinggi;
+        });
+    };
+    const legenda = () => { huruf(7.5); doc.text("Hijau: Rendah (0-40%)   Kuning: Sedang (41-70%)   Merah: Tinggi (71-100%)", cx, y + 4, { align: "center" }); y += 12; };
+
+    // Halaman 1: rata-rata 12 bidang + donat intensitas
+    halaman(`GRAFIK KEBUTUHAN SISWA ${o.judul}`);
+    subjudul("A. Rata-rata per Bidang (sesuai urutan 12 bidang)");
+    const area = rataArea(data);
+    batang(area.map(a => [`${a.kode}. ${KAMUS_AUM[a.kode]}`, a.pct]), 7);
+    legenda();
+    subjudul("B. Sebaran Intensitas Siswa");
+    const irisan = [["Tinggi", [220, 38, 38], data.filter(d => d.rata >= 71).length], ["Sedang", [234, 179, 8], data.filter(d => d.rata >= 41 && d.rata < 71).length], ["Rendah", [22, 163, 74], data.filter(d => d.rata < 41).length]];
+    const oy = y + 34, ox = 65, R = 30;
+    let sudut = -Math.PI / 2;
+    irisan.forEach(([, c, n]) => {
+        const luas = n / data.length * 2 * Math.PI, langkah = Math.max(1, Math.ceil(luas * 20));
+        doc.setFillColor(...c);
+        for (let i = 0; n && i < langkah; i++) {
+            const a = sudut + luas * i / langkah, b = sudut + luas * (i + 1) / langkah + 0.004;
+            doc.triangle(ox, oy, ox + R * Math.cos(a), oy + R * Math.sin(a), ox + R * Math.cos(b), oy + R * Math.sin(b), "F");
+        }
+        sudut += luas;
+    });
+    doc.setFillColor(255, 255, 255); doc.circle(ox, oy, 17, "F");
+    huruf(14, "bold"); doc.text(String(data.length), ox, oy + 1, { align: "center" });
+    huruf(8); doc.text("siswa", ox, oy + 6, { align: "center" });
+    irisan.forEach(([t, c, n], i) => {
+        doc.setFillColor(...c); doc.rect(110, oy - 11 + i * 9, 4, 4, "F");
+        huruf(9.5); doc.text(`${t}: ${n} siswa (${Math.round(n / data.length * 100)}%)`, 117, oy - 7.7 + i * 9);
+    });
+    const puncak = [...area].sort((a, b) => b.pct - a.pct)[0];
+    huruf(9, "italic"); doc.text(doc.splitTextToSize(`Kesimpulan: bidang yang paling menonjol adalah ${KAMUS_AUM[puncak.kode]} (rata-rata ${puncak.pct}%).`, L), 20, oy + R + 9);
+
+    // Halaman 2: bidang layanan dan strategi
+    halaman("DIAGRAM BIDANG DAN STRATEGI LAYANAN");
+    subjudul("A. Diagram Bidang Layanan (rata-rata)");
+    const dasar = y + 62, slot = L / Math.max(1, o.bidang.length);
+    o.bidang.forEach((b, i) => {
+        const p = parseInt(b[2], 10) || 0, x = 20 + i * slot, t = 50 * p / 100;
+        doc.setFillColor(...(p >= 71 ? [220, 38, 38] : (p >= 41 ? [234, 179, 8] : [22, 163, 74])));
+        if (p > 0) doc.rect(x + slot * 0.22, dasar - t, slot * 0.56, t, "F");
+        huruf(9, "bold"); doc.text(`${p}%`, x + slot / 2, dasar - t - 1.5, { align: "center" });
+        huruf(8.5); doc.text(String(b[0]), x + slot / 2, dasar + 4.5, { align: "center" });
+    });
+    doc.setDrawColor(100, 116, 139); doc.setLineWidth(0.3); doc.line(20, dasar, 20 + L, dasar);
+    huruf(7.5); doc.text("Hijau: Rendah (0-40%)   Kuning: Sedang (41-70%)   Merah: Tinggi (71-100%)", cx, dasar + 10, { align: "center" });
+    y = dasar + 22;
+    subjudul("B. Diagram Strategi Layanan (kesesuaian)");
+    batang(o.strategi.map(d => [d.nama, d.pct]), Math.min(9, (H - y - 18) / Math.max(1, o.strategi.length)), true);
+
+    if (o.perKelas) {
+        // Perbandingan antar kelas dan partisipasi dalam SATU lembar
+        halaman("PERBANDINGAN DAN PARTISIPASI PER KELAS");
+        // tinggi baris menyesuaikan banyaknya kelas agar kedua grafik muat
+        const tinggi = Math.min(8, (H - y - 50) / Math.max(1, o.perKelas.length * 2));
+        subjudul("A. Perbandingan Antar Kelas (rata-rata kebutuhan)");
+        batang(o.perKelas.map(k => {
+            const d = data.filter(x => x.kelas === k);
+            return [`Kelas ${k} (${d.length} siswa)`, d.length ? Math.round(d.reduce((t, x) => t + x.rata, 0) / d.length) : 0];
+        }), tinggi);
+        legenda();
+        y += 4;
+        subjudul("B. Partisipasi Pengisian per Kelas (sudah mengisi)");
+        batang(o.perKelas.map(k => {
+            const ada = dbSiswa.filter(x => x.Kelas === k && x.ID_Tingkat === o.idTingkat);
+            const isi = ada.filter(x => o.hasil.some(h => h.ID_Siswa === x.ID_Siswa)).length;
+            return [`Kelas ${k}: ${isi} dari ${ada.length} siswa`, ada.length ? Math.round(isi / ada.length * 100) : 0];
+        }), tinggi, true);
+    } else {
+        // Peta warna siswa x 12 bidang (memuat nama: khusus Guru BK)
+        const wNama = 62, wSel = 15.5, hb = 5.6;
+        const kepala = () => {
+            halaman("PETA KEBUTUHAN SISWA (KHUSUS GURU BK)", "landscape");
+            huruf(7.5, "bold"); doc.text("Nama Siswa", 20, y);
+            kode.forEach((k, i) => doc.text(k, 20 + wNama + i * wSel + wSel / 2, y, { align: "center" }));
+            doc.text("Rata", 20 + wNama + kode.length * wSel + 6, y, { align: "center" }); y += 2;
+        };
+        kepala();
+        [...data].sort((a, b) => b.rata - a.rata).forEach(d => {
+            if (y + hb > H - 18) kepala();
+            huruf(7.5); doc.text(doc.splitTextToSize(d.nama, wNama - 2)[0], 20, y + 3.9);
+            kode.concat("rata").forEach((k, i) => {
+                const p = k === "rata" ? d.rata : (d.area[k] || 0), x = 20 + wNama + i * wSel, w = k === "rata" ? 12 : wSel;
+                doc.setFillColor(...muda(p)); doc.setDrawColor(255, 255, 255); doc.setLineWidth(0.4); doc.rect(x, y, w, hb, "FD");
+                huruf(7); doc.text(`${p}`, x + w / 2, y + 3.9, { align: "center" });
+            });
+            y += hb;
+        });
+        legenda();
+    }
+    doc.setDrawColor(0, 0, 0); doc.setLineWidth(0.2);
+}
+
+async function cetakPDFTingkatan(idTingkat, idTahun) {
 			try {
 				loadShow("Menyiapkan Data Tingkatan...");
 
@@ -1586,9 +1913,9 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 					startY:nY+2, margin:{left:mL,right:mR,bottom:mB},
 					head:[['Kategori','Jumlah Siswa','Persentase','Rentang','Keterangan']],
 					body:[
-						['STABIL',  `${stabil} Siswa`,  `${Math.round((stabil /hasilTingkat.length)*100)}%`,'0% - 40%', 'Kondisi adaptif, bimbingan preventif.'],
-						['WASPADA', `${waspada} Siswa`, `${Math.round((waspada/hasilTingkat.length)*100)}%`,'41% - 70%','Ada indikasi hambatan, perlu pemantauan.'],
-						['KRISIS',  `${krisis} Siswa`,  `${Math.round((krisis /hasilTingkat.length)*100)}%`,'> 71%',    'Perlu konseling individual segera.']
+						['RENDAH',  `${stabil} Siswa`,  `${Math.round((stabil /hasilTingkat.length)*100)}%`,'0% - 40%', 'Kondisi adaptif, bimbingan preventif.'],
+						['SEDANG',  `${waspada} Siswa`, `${Math.round((waspada/hasilTingkat.length)*100)}%`,'41% - 70%','Ada indikasi hambatan, perlu pemantauan.'],
+						['TINGGI',  `${krisis} Siswa`,  `${Math.round((krisis /hasilTingkat.length)*100)}%`,'71% - 100%',    'Perlu konseling individual segera.']
 					],
 					theme:'grid', headStyles:cHead, styles:cSty,
 					columnStyles:{0:{cellWidth:22},1:{cellWidth:28},2:{cellWidth:20},3:{cellWidth:22},4:{halign:'left'}}
@@ -1601,7 +1928,7 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 				doc.text("C. Rekapitulasi 4 Bidang Layanan Dasar (Rata-rata Tingkatan)", mL, nY);
 				const dataC = Object.keys(rekap4).map(k=>{
 					const avg=rekap4[k].count>0?Math.round(rekap4[k].total/rekap4[k].count):0;
-					const ket=avg>=60?"Tinggi (Prioritas)":(avg>=30?"Sedang (Perhatian)":"Rendah (Stabil)");
+					const ket=avg>=71?"Tinggi":(avg>=41?"Sedang":"Rendah");
 					return [k, descMap[k]||"-", `${avg}%`, ket];
 				});
 				doc.autoTable({
@@ -1630,7 +1957,8 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 				});
 
 				// ── BAGIAN E — Program Layanan Seluruh Area (Landscape) ──
-				doc.addPage("a4","landscape");
+				gambarGrafikKelompok(doc, { judul: "PER TINGKATAN", sub: `Tingkat ${(dbTingkat.find(t => t.ID_Tingkat === idTingkat) || {}).Nama_Tingkat || idTingkat}`, hasil: hasilTingkat, bidang: dataC, strategi: dataStrat, perKelas: kelasList, idTingkat });
+                doc.addPage("a4","landscape");
 				cW=doc.internal.pageSize.getWidth(); nY=mT;
 				doc.setFont(SUPERAPP_FONT,"bold"); doc.setFontSize(11);
 				doc.text("E. Rekomendasi Program Layanan Tingkatan (Seluruh Area, Diurutkan Prioritas Tertinggi)", mL, nY);
@@ -1717,13 +2045,13 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 				doc.text(doc.splitTextToSize(tH,cW-mL-mR),mL,nY);
 				nY+=(doc.splitTextToSize(tH,cW-mL-mR).length*4)+8;
 
-				// ── BAGIAN I — Daftar Siswa Prioritas (KRISIS) ───────────
+				// ── BAGIAN I — Daftar Siswa Prioritas (TINGGI) ───────────
 				if(nY>(297-mB-40)){doc.addPage("a4","portrait");nY=mT;cW=doc.internal.pageSize.getWidth();}
 				doc.setFont(SUPERAPP_FONT,"bold"); doc.setFontSize(11);
-				doc.text("I. Daftar Siswa Prioritas Penanganan (Status KRISIS)", mL, nY);
+				doc.text("I. Daftar Siswa Prioritas Penanganan (Status TINGGI)", mL, nY);
 				const dataI = siswaKrisis.length>0
 					? siswaKrisis.sort((a,b)=>b.rata-a.rata).map((s,i)=>[i+1,s.nama,s.kelas,`${s.rata}%`,"Konseling Individual Segera"])
-					: [["-","Tidak ada siswa berstatus KRISIS","-","-","-"]];
+					: [["-","Tidak ada siswa berstatus TINGGI","-","-","-"]];
 				doc.autoTable({
 					startY:nY+2, margin:{left:mL,right:mR,bottom:mB},
 					head:[['No.','Nama Siswa','Kelas','Rata-rata Kebutuhan','Keterangan']],
@@ -1732,7 +2060,7 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 				});
 
 				// ── TANDA TANGAN ─────────────────────────────────────────
-				nY=doc.lastAutoTable.finalY+12;
+				nY = tulisKeterangan(doc, doc.lastAutoTable.finalY + 6, mL, 42);
 				if(nY>(297-mB-30)){doc.addPage("a4","portrait");nY=mT;}
 				doc.setFont(SUPERAPP_FONT,"normal"); doc.setFontSize(10);
 				const signX=cW-mR-65;
@@ -1995,7 +2323,7 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 				const descMap = { "Pribadi":"Pengembangan potensi diri, penyelesaian masalah psikologis.", "Sosial":"Kemampuan beradaptasi dan berinteraksi sehat.", "Belajar":"Pembentukan kebiasaan belajar efektif, motivasi.", "Karier":"Pemetaan bakat, minat, serta perencanaan masa depan." };
 				const dataTabelA = Object.keys(rekap4).map(k => {
 					const avg = rekap4[k].count > 0 ? Math.round(rekap4[k].total / rekap4[k].count) : 0;
-					const ket = avg >= 60 ? "Tinggi (Prioritas)" : (avg >= 30 ? "Sedang (Perhatian)" : "Rendah (Stabil)");
+					const ket = avg >= 71 ? "Tinggi" : (avg >= 41 ? "Sedang" : "Rendah");
 					return [k, descMap[k] || "-", `${avg}%`, ket];
 				});
 				doc.setFont(SUPERAPP_FONT,"bold"); doc.setFontSize(11);
@@ -2033,9 +2361,9 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 					startY: nY+2, margin:{left:mL,right:mR,bottom:mB},
 					head:[['Kategori','Jumlah Siswa','Persentase','Rentang','Keterangan']],
 					body:[
-						['STABIL',  `${stabil} Siswa`,  `${Math.round((stabil /hasilKelas.length)*100)}%`, '0% - 40%', 'Kondisi adaptif, bimbingan preventif.'],
-						['WASPADA', `${waspada} Siswa`, `${Math.round((waspada/hasilKelas.length)*100)}%`, '41% - 70%', 'Ada indikasi hambatan, perlu pemantauan.'],
-						['KRISIS',  `${krisis} Siswa`,  `${Math.round((krisis /hasilKelas.length)*100)}%`, '> 71%', 'Perlu konseling individual segera.']
+						['RENDAH',  `${stabil} Siswa`,  `${Math.round((stabil /hasilKelas.length)*100)}%`, '0% - 40%', 'Kondisi adaptif, bimbingan preventif.'],
+						['SEDANG',  `${waspada} Siswa`, `${Math.round((waspada/hasilKelas.length)*100)}%`, '41% - 70%', 'Ada indikasi hambatan, perlu pemantauan.'],
+						['TINGGI',  `${krisis} Siswa`,  `${Math.round((krisis /hasilKelas.length)*100)}%`, '71% - 100%', 'Perlu konseling individual segera.']
 					],
 					theme:'grid', headStyles:corpHeadStyles, styles:corpStyles,
 					columnStyles:{ 
@@ -2050,7 +2378,8 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 				// ================================================================
 				// HALAMAN LANDSCAPE — Bagian D (Model Grouped Header) — FIXED
 				// ================================================================
-				doc.addPage("a4","landscape");
+				gambarGrafikKelompok(doc, { judul: "PER KELAS", sub: `Kelas ${namaKelas}`, hasil: hasilKelas, bidang: dataTabelA, strategi: dataStrategiKelas });
+                doc.addPage("a4","landscape");
 				cW = doc.internal.pageSize.getWidth(); cX = cW/2; nY = mT;
 
 				doc.setFont(SUPERAPP_FONT,"bold"); doc.setFontSize(11);
@@ -2207,7 +2536,7 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 					let bdl = {}; try { bdl = JSON.parse(h.Skor_Akhir); } catch(e) {}
 					const allPct = (bdl.seluruh || []).map(x => x.pct);
 					const rata = allPct.length ? Math.round(allPct.reduce((a,b) => a+b, 0) / allPct.length) : 0;
-					const status = rata >= 71 ? "KRISIS" : (rata >= 41 ? "WASPADA" : "STABIL");
+					const status = rata >= 71 ? "TINGGI" : (rata >= 41 ? "SEDANG" : "RENDAH");
 					const ket = rata >= 71 ? "Konseling Individual Segera" : (rata >= 41 ? "Pemantauan Proaktif" : "Bimbingan Preventif");
 					return { nama: s.Nama_Siswa, rata, status, ket };
 				}).sort((a,b) => b.rata - a.rata);
@@ -2235,7 +2564,7 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 				});
 
 				// Tanda tangan
-				nY = doc.lastAutoTable.finalY + 12;
+				nY = tulisKeterangan(doc, doc.lastAutoTable.finalY + 6, mL, 42);
 				if (nY > (297-mB-30)) { doc.addPage("a4","portrait"); nY = mT; }
 				doc.setFont(SUPERAPP_FONT,"normal"); doc.setFontSize(10);
 				const signX = cW - mR - 65;
@@ -2310,10 +2639,10 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 				slice.forEach((s,i)=>{
 					if(s.sudah){
 						const status=s.rata>=71
-							?'<span style="color:#B91C1C;font-weight:700;">KRISIS</span>'
+							?'<span style="color:#B91C1C;font-weight:700;">TINGGI</span>'
 							:(s.rata>=41
-								?'<span style="color:#B45309;font-weight:700;">WASPADA</span>'
-								:'<span style="color:#047857;font-weight:700;">STABIL</span>');
+								?'<span style="color:#B45309;font-weight:700;">SEDANG</span>'
+								:'<span style="color:#047857;font-weight:700;">RENDAH</span>');
 						tbody.innerHTML+=`<tr>
 							<td>${start+i+1}</td>
 							<td style="font-weight:600;color:var(--ink-000);">${s.nama}</td>
@@ -2409,12 +2738,13 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 				const kls=(dbSiswa.find(s=>s.ID_Siswa===h.ID_Siswa)||{}).Kelas||'-';
 				let t='-'; try{t=JSON.parse(h.Skor_Akhir).top3[0].bidang;}catch(e){}
 				b.innerHTML+=`<tr>
-					<td style="color:var(--ink-400);font-weight:700;">${start+i+1}</td>
+					<td><input type="checkbox" ${hasilDipilih.has(h.ID_Hasil)?'checked':''} onchange="this.checked?hasilDipilih.add('${h.ID_Hasil}'):hasilDipilih.delete('${h.ID_Hasil}')"></td>
+<td style="color:var(--ink-400);font-weight:700;">${start+i+1}</td>
 					<td style="color:var(--ink-400);font-size:12px;">${new Date(h.Timestamp).toLocaleDateString('id')}</td>
 					<td style="font-weight:700;color:var(--ink-000);">${n}</td>
 					<td>${kls}</td>
 					<td style="color:#B91C1C;font-weight:600;font-size:12px;">${t}</td>
-					<td style="text-align:right;"><button class="btn-print-sm" onclick="cetakPDF('${h.ID_Hasil}')"><i class="fas fa-print"></i> Cetak</button></td>
+					<td style="text-align:right;"><button class="btn-print-sm" onclick="cetakPDF('${h.ID_Hasil}')"><i class="fas fa-print"></i> Cetak</button> <button class="btn-edit-sm" style="color:#B91C1C;" onclick="hapusIsian(['${h.ID_Hasil}'])"><i class="fas fa-trash"></i> Hapus</button></td>
 				</tr>`;
 			});
 		}
@@ -2469,6 +2799,7 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 				return cocokKelas && cocokNama && cocokCari;
 			});
 
+			hasilTersaring=filtered; hasilDipilih.clear(); document.getElementById('pilihSemuaHasil').checked=false;
 			buatPaginasi(filtered, renderTblHasilPage, 'infoHasil', 'btnHasil');
 		}
 		
@@ -2631,6 +2962,7 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 		// RENDER TABEL PROGRAM BULAN
 		// ================================================================
 		function renderTabelProgram(template) {
+			tampilkanTombolHapus();
 			const MAP_BIDANG = { PRB: 'Pribadi', SOS: 'Sosial', BLJ: 'Belajar', KAR: 'Karier' };
 			
 			// Counter global — kunci utama fix ID duplikat
@@ -2706,6 +3038,7 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 
 			html += `</tbody></table></div>`;
 			document.getElementById('progTableArea').innerHTML = html;
+			pulihkanDraf();
 		}
 
 		// ================================================================
@@ -2731,7 +3064,7 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 							Komponen:      chk.dataset.komponen,
 							Kegiatan:      chk.dataset.kegiatan,
 							Topik:         chk.dataset.topik,
-							ID_Bidang_Tes: chk.dataset.bidang,
+							ID_Bidang_Tes: chk.dataset.bidang || null,
 							Jul:'0', Agu:'0', Sep:'0', Okt:'0', Nov:'0', Des:'0',
 							Jan:'0', Feb:'0', Mar:'0', Apr:'0', Mei:'0', Jun:'0'
 						};
@@ -2753,6 +3086,8 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 				);
 
 				loadHide();
+				tampilkanTombolHapus();
+				bersihkanDrafCentang();
 				Swal.fire({ toast: true, position: 'top-end', icon: 'success',
 					title: 'Program berhasil disimpan!', showConfirmButton: false, timer: 2500 });
 
@@ -2762,7 +3097,254 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 			}
 		}
 
-		async function cetakProgramTahunan(mode) {
+		// Tombol Hapus hanya tampil kalau tingkat + tahun ini sudah punya program tersimpan
+function tampilkanTombolHapus() {
+    const b = document.getElementById('btnHapusProg');
+    if (b) b.style.display = dbProgramSemester.length ? '' : 'none';
+}
+
+async function hapusProgramSemester() {
+    const idTingkat = progTingkatAktif, idTahun = progTahunAktif;
+    if (!idTingkat || !idTahun) return;
+    const namaTingkat = (dbTingkat.find(t => t.ID_Tingkat === idTingkat) || {}).Nama_Tingkat || idTingkat;
+    const namaTahun = (dbTahun.find(t => t.ID_Tahun === idTahun) || {}).Nama_Tahun || idTahun;
+    const jawab = await Swal.fire({
+        icon: 'warning', title: 'Hapus program tersimpan?',
+        text: `Tingkat ${namaTingkat}, Tahun ${namaTahun}. Semua jadwal Juli–Juni dihapus permanen dari database. Cetak PDF Tahunan dulu kalau perlu arsip.`,
+        showCancelButton: true, confirmButtonText: 'Ya, hapus', cancelButtonText: 'Batal', confirmButtonColor: '#dc2626'
+    });
+    if (!jawab.isConfirmed) return;
+
+    try {
+        loadShow('Menghapus Program...');
+        // Baca ulang dari server supaya hanya baris tingkat + tahun ini yang dihapus
+        const res = await fetchAPI('read&sheet=Program Semester');
+        const baris = (res.data || []).filter(p => p.ID_Tingkat === idTingkat && p.ID_Tahun === idTahun);
+        for (const p of baris) {
+            await fetchAPI('delete', { sheet: 'Program Semester', id_column: 'ID_Program', id_value: p.ID_Program });
+        }
+        bersihkanDrafCentang();
+        loadHide();
+        await loadProgramTahunan();
+        Swal.fire({ toast: true, position: 'top-end', icon: 'success',
+            title: 'Program berhasil dihapus.', showConfirmButton: false, timer: 2500 });
+    } catch (e) {
+        loadHide();
+        await loadProgramTahunan();
+        Swal.fire('Gagal Menghapus', e.message, 'error');
+    }
+}
+
+// ===== Simpanan sementara (centang program & anggaran) di browser =====
+function kunciDraf(jenis, periode) {
+    const guru = (document.getElementById('guruProfileNIP') || {}).innerText || '';
+    return `aum_draf:${jenis}:${guru}:${periode}`;
+}
+function bacaDraf(kunci) {
+    try { return JSON.parse(localStorage.getItem(kunci)); } catch (e) { return null; }
+}
+function tulisDraf(kunci, isi) {
+    try {
+        if (isi) localStorage.setItem(kunci, JSON.stringify(isi));
+        else localStorage.removeItem(kunci);
+    } catch (e) {}
+}
+const periodeTabel = () => (document.getElementById('progTableArea') || { dataset: {} }).dataset.periode || '';
+const idCentang = c => `${c.dataset.komponen}||${c.dataset.kegiatan}||${c.dataset.bulan}`;
+// defaultChecked = keadaan yang tersimpan di database
+const centangBerubah = () => [...document.querySelectorAll('.bulan-check')].filter(c => c.checked !== c.defaultChecked);
+
+function tampilkanPengingat() {
+    const area = document.getElementById('progTableArea');
+    if (!area) return;
+    let info = document.getElementById('infoDraf');
+    if (!info) {
+        info = document.createElement('div');
+        info.id = 'infoDraf';
+        info.style.cssText = 'margin:0 0 12px;padding:10px 14px;border-radius:10px;border:1px solid #d97706;background:rgba(217,119,6,0.12);color:#d97706;font-size:13px;font-weight:700;';
+        info.innerHTML = '<i class="fas fa-exclamation-circle"></i> Ada perubahan yang belum disimpan. <button type="button" onclick="buangDraf()" style="margin-left:8px;border:1px solid currentColor;background:none;color:inherit;border-radius:8px;padding:3px 10px;">Buang perubahan</button>';
+        area.parentNode.insertBefore(info, area);
+    }
+    info.style.display = centangBerubah().length ? '' : 'none';
+}
+
+function simpanDrafCentang() {
+    const periode = periodeTabel();
+    if (!periode) return;
+    const isi = {};
+    centangBerubah().forEach(c => { isi[idCentang(c)] = c.checked; });
+    tulisDraf(kunciDraf('centang', periode), Object.keys(isi).length ? isi : null);
+    tampilkanPengingat();
+}
+
+// Dipanggil setelah tabel program digambar
+function pulihkanDraf() {
+    const periode = `${progTingkatAktif}:${progTahunAktif}`;
+    document.getElementById('progTableArea').dataset.periode = periode;
+    const isi = bacaDraf(kunciDraf('centang', periode)) || {};
+    document.querySelectorAll('.bulan-check').forEach(c => {
+        if (idCentang(c) in isi) c.checked = isi[idCentang(c)];
+    });
+    dataAnggaranSementara = bacaDraf(kunciDraf('anggaran', periode)) || [];
+    tampilkanPengingat();
+}
+
+// Setelah berhasil disimpan atau dihapus
+function bersihkanDrafCentang() {
+    document.querySelectorAll('.bulan-check').forEach(c => { c.defaultChecked = c.checked; });
+    tulisDraf(kunciDraf('centang', periodeTabel()), null);
+    tampilkanPengingat();
+}
+
+function buangDraf() {
+    document.querySelectorAll('.bulan-check').forEach(c => { c.checked = c.defaultChecked; });
+    simpanDrafCentang();
+}
+
+function simpanDrafAnggaran() {
+    const periode = periodeTabel();
+    if (periode) tulisDraf(kunciDraf('anggaran', periode), dataAnggaranSementara.length ? dataAnggaranSementara : null);
+}
+
+document.addEventListener('change', e => {
+    if (e.target.classList.contains('bulan-check')) simpanDrafCentang();
+    else if (e.target.closest('#bodyAnggaran')) simpanDrafAnggaran();
+});
+window.addEventListener('beforeunload', e => {
+    if (centangBerubah().length) { e.preventDefault(); e.returnValue = ''; }
+});
+
+// ===== Grafik Program Tahunan / Semester =====
+// Tabel arti Rendah / Sedang / Tinggi; "sisa" = ruang (mm) yang disisakan untuk tanda tangan
+function tulisKeterangan(doc, y, tepi, sisa) {
+    const lebar = doc.internal.pageSize.getWidth(), tinggi = doc.internal.pageSize.getHeight();
+    if (y + 32 + sisa > tinggi - 10) { doc.addPage("a4", lebar > tinggi ? "landscape" : "portrait"); y = 20; }
+    doc.autoTable({
+        startY: y, margin: { left: tepi, right: tepi }, pageBreak: "avoid",
+        head: [["Keterangan", "Persentase", "Arti"]],
+        body: [["Rendah", "0% - 40%", "Kondisi adaptif, bimbingan preventif."],
+               ["Sedang", "41% - 70%", "Ada indikasi hambatan, perlu pemantauan."],
+               ["Tinggi", "71% - 100%", "Perlu konseling individual segera."]],
+        theme: "grid",
+        styles: { font: SUPERAPP_FONT, fontSize: 8, cellPadding: 1.2, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.2 },
+        headStyles: { fillColor: [230, 230, 230], textColor: [0, 0, 0], fontStyle: "bold" },
+        columnStyles: { 0: { cellWidth: 26, fontStyle: "bold" }, 1: { cellWidth: 30 } }
+    });
+    return doc.lastAutoTable.finalY + 10;
+}
+function alatGrafikProgram(doc, sub) {
+    const a = { y: 0 };
+    a.huruf = (u, gaya) => { doc.setFont(SUPERAPP_FONT, gaya || "normal"); doc.setFontSize(u); doc.setTextColor(0, 0, 0); };
+    a.halaman = (judul, arah) => {
+        doc.addPage("a4", arah);
+        a.W = doc.internal.pageSize.getWidth(); a.H = doc.internal.pageSize.getHeight(); a.L = a.W - 40;
+        a.huruf(12, "bold"); doc.text(judul, a.W / 2, 24, { align: "center" });
+        a.huruf(9.5); doc.text(sub, a.W / 2, 29, { align: "center" }); a.y = 40;
+    };
+    return a;
+}
+function gambarKebutuhanProgram(doc, hasil, sub) {
+    const jml = {}, total = {};
+    hasil.forEach(h => {
+        let b = {}; try { b = JSON.parse(h.Skor_Akhir); } catch (e) {}
+        (b.seluruh || []).forEach(x => { total[x.kode] = (total[x.kode] || 0) + x.pct; jml[x.kode] = (jml[x.kode] || 0) + 1; });
+    });
+    const area = Object.keys(KAMUS_AUM).filter(k => jml[k]).map(k => ({ kode: k, pct: Math.round(total[k] / jml[k]) }));
+    if (!area.length) return;
+    const a = alatGrafikProgram(doc, sub);
+    a.halaman("GRAFIK PROFIL KEBUTUHAN PESERTA DIDIK", "portrait");
+    a.huruf(10.5, "bold"); doc.text("A. Rata-rata per Bidang (sesuai urutan 12 bidang)", 20, a.y); a.y += 4;
+    area.forEach(d => {
+        a.huruf(7.5); doc.text(`${d.kode}. ${KAMUS_AUM[d.kode]}`, 20, a.y + 4.8);
+        doc.setFillColor(241, 245, 249); doc.rect(82, a.y + 1, a.L - 74, 5, "F");
+        doc.setFillColor(...(d.pct >= 71 ? [220, 38, 38] : (d.pct >= 41 ? [234, 179, 8] : [22, 163, 74]))); if (d.pct > 0) doc.rect(82, a.y + 1, (a.L - 74) * d.pct / 100, 5, "F");
+        a.huruf(8, "bold"); doc.text(`${d.pct}%`, a.L + 10, a.y + 4.8); a.y += 7;
+    });
+    a.huruf(7.5); doc.text("Hijau: Rendah (0-40%)   Kuning: Sedang (41-70%)   Merah: Tinggi (71-100%)", a.W / 2, a.y + 4, { align: "center" });
+    a.y += 16;
+    a.huruf(10.5, "bold"); doc.text("B. Diagram Bidang Layanan (rata-rata)", 20, a.y);
+    const bidang = [["Pribadi", "PRB"], ["Sosial", "SOS"], ["Belajar", "BLJ"], ["Karier", "KAR"]];
+    const dasar = a.y + 62, slot = a.L / 4;
+    bidang.forEach(([nama, awalan], i) => {
+        const list = area.filter(d => d.kode.startsWith(awalan));
+        const p = list.length ? Math.round(list.reduce((t, d) => t + d.pct, 0) / list.length) : 0;
+        const x = 20 + i * slot, t = 46 * p / 100;
+        doc.setFillColor(...(p >= 71 ? [220, 38, 38] : (p >= 41 ? [234, 179, 8] : [22, 163, 74]))); if (p > 0) doc.rect(x + slot * 0.22, dasar - t, slot * 0.56, t, "F");
+        a.huruf(9, "bold"); doc.text(`${p}%`, x + slot / 2, dasar - t - 1.5, { align: "center" });
+        a.huruf(8.5); doc.text(nama, x + slot / 2, dasar + 4.5, { align: "center" });
+    });
+    doc.setDrawColor(100, 116, 139); doc.setLineWidth(0.3); doc.line(20, dasar, 20 + a.L, dasar);
+    a.huruf(7.5); doc.text("Hijau: Rendah (0-40%)   Kuning: Sedang (41-70%)   Merah: Tinggi (71-100%)", a.W / 2, dasar + 10, { align: "center" });
+    doc.setDrawColor(0, 0, 0); doc.setLineWidth(0.2);
+}
+function gambarJadwalProgram(doc, mode, sub) {
+    const bulan = mode === "ganjil" ? ["Jul","Agu","Sep","Okt","Nov","Des"] : mode === "genap" ? ["Jan","Feb","Mar","Apr","Mei","Jun"] : ["Jul","Agu","Sep","Okt","Nov","Des","Jan","Feb","Mar","Apr","Mei","Jun"];
+    const peta = new Map();
+    document.querySelectorAll(".bulan-check").forEach(c => {
+        const i = bulan.indexOf(c.dataset.bulan);
+        if (i < 0 || !c.checked) return;
+        if (!peta.has(c.dataset.komponen)) peta.set(c.dataset.komponen, bulan.map(() => 0));
+        peta.get(c.dataset.komponen)[i]++;
+    });
+    if (!peta.size) return;
+    const komponen = [...peta].map(([nama, n]) => ({ nama, n, jumlah: n.reduce((p, q) => p + q, 0) }));
+    const semua = komponen.reduce((t, k) => t + k.jumlah, 0);
+    const warna = [[37, 99, 235], [22, 163, 74], [234, 179, 8], [220, 38, 38], [124, 58, 237], [13, 148, 136]];
+    const a = alatGrafikProgram(doc, sub);
+    a.halaman("GRAFIK RENCANA KERJA", "portrait");
+    a.huruf(10.5, "bold"); doc.text("A. Porsi Jadwal Kegiatan per Komponen Layanan", 20, a.y);
+    const ox = 55, oy = a.y + 38, R = 30;
+    let sudut = -Math.PI / 2;
+    komponen.forEach((k, i) => {
+        const luas = k.jumlah / semua * 2 * Math.PI, langkah = Math.max(1, Math.ceil(luas * 20));
+        doc.setFillColor(...warna[i % warna.length]);
+        for (let j = 0; j < langkah; j++) {
+            const p = sudut + luas * j / langkah, q = sudut + luas * (j + 1) / langkah + 0.004;
+            doc.triangle(ox, oy, ox + R * Math.cos(p), oy + R * Math.sin(p), ox + R * Math.cos(q), oy + R * Math.sin(q), "F");
+        }
+        sudut += luas;
+        doc.rect(95, oy - 20 + i * 11, 4, 4, "F");
+        a.huruf(8.5); doc.text(doc.splitTextToSize(`${k.nama}: ${k.jumlah} (${Math.round(k.jumlah / semua * 100)}%)`, a.W - 122).slice(0, 2), 102, oy - 16.8 + i * 11);
+    });
+    doc.setFillColor(255, 255, 255); doc.circle(ox, oy, 16, "F");
+    a.huruf(14, "bold"); doc.text(String(semua), ox, oy + 1, { align: "center" });
+    a.huruf(7.5); doc.text("jadwal", ox, oy + 6, { align: "center" });
+
+    a.y = oy + R + 16;
+    a.huruf(10.5, "bold"); doc.text("B. Jumlah Kegiatan per Bulan", 20, a.y);
+    const perBulan = bulan.map((_, i) => komponen.reduce((t, k) => t + k.n[i], 0));
+    const maks = Math.max(1, ...perBulan), dasar = a.y + 68, slot = a.L / bulan.length;
+    perBulan.forEach((n, i) => {
+        const x = 20 + i * slot, t = 55 * n / maks;
+        doc.setFillColor(37, 99, 235); if (n) doc.rect(x + slot * 0.2, dasar - t, slot * 0.6, t, "F");
+        a.huruf(8.5, "bold"); doc.text(String(n), x + slot / 2, dasar - t - 1.5, { align: "center" });
+        a.huruf(8); doc.text(bulan[i], x + slot / 2, dasar + 4.5, { align: "center" });
+    });
+    doc.setDrawColor(100, 116, 139); doc.line(20, dasar, 20 + a.L, dasar);
+
+    if (mode !== "tahunan") { doc.setDrawColor(0, 0, 0); doc.setLineWidth(0.2); return; }
+    a.halaman("PETA JADWAL KEGIATAN", "landscape");
+    const wNama = 70, wSel = (a.L - wNama) / bulan.length;
+    a.huruf(8, "bold"); doc.text("Komponen Layanan", 20, a.y);
+    bulan.forEach((b, i) => doc.text(b, 20 + wNama + i * wSel + wSel / 2, a.y, { align: "center" }));
+    a.y += 3;
+    const puncak = Math.max(1, ...komponen.flatMap(k => k.n));
+    komponen.forEach(k => {
+        a.huruf(8); doc.text(doc.splitTextToSize(k.nama, wNama - 3).slice(0, 2), 20, a.y + 5);
+        k.n.forEach((n, i) => {
+            // makin pekat = makin banyak kegiatan
+            const t = n ? 0.2 + 0.5 * n / puncak : 0;
+            doc.setFillColor(n ? Math.round(255 - 218 * t) : 241, n ? Math.round(255 - 156 * t) : 245, n ? Math.round(255 - 20 * t) : 249);
+            doc.setDrawColor(255, 255, 255); doc.setLineWidth(0.5); doc.rect(20 + wNama + i * wSel, a.y, wSel, 11, "FD");
+            if (n) { a.huruf(8, "bold"); doc.text(String(n), 20 + wNama + i * wSel + wSel / 2, a.y + 7, { align: "center" }); }
+        });
+        a.y += 11;
+    });
+    a.huruf(7.5); doc.text("Angka = jumlah kegiatan yang dijadwalkan pada bulan tersebut.", 20, a.y + 6);
+    doc.setDrawColor(0, 0, 0); doc.setLineWidth(0.2);
+}
+
+async function cetakProgramTahunan(mode) {
 			if (!progTingkatAktif || !progTahunAktif) {
 				return Swal.fire('Perhatian', 'Pilih Tingkatan dan Tahun Ajaran terlebih dahulu.', 'warning');
 			}
@@ -3177,6 +3759,8 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 
 
 				// ── KODE HELPER TABEL LANDSCAPE INTI ─────────────────────────
+				if (mode === 'tahunan') gambarKebutuhanProgram(doc, hasilTingkat, `Tingkatan: ${namaTingkat}  |  Tahun Ajaran: ${namaTahun}`);
+
 				const buatTabelSemester = (bulanList, labelSemester, warnaCek) => {
 					const MAP_BIDANG = { PRB:'Pribadi', SOS:'Sosial', BLJ:'Belajar', KAR:'Karier' };
 					doc.addPage('a4', 'landscape');
@@ -3184,7 +3768,7 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 
 					// Kop ringkas
 					doc.setFont(SUPERAPP_FONT,'bold'); doc.setFontSize(10);
-					doc.text(`${dbSekolah.Nama_Sekolah||'SEKOLAH'} — PROGRAM BK ${judulMode} | ${labelSemester}`, cX, mT+4, {align:'center'});
+					doc.text(`${dbSekolah.Nama_Sekolah||'SEKOLAH'} — PROGRAM BK ${mode === 'tahunan' ? `${judulMode} | ` : ''}${labelSemester}`, cX, mT+4, {align:'center'});
 					doc.setFont(SUPERAPP_FONT,'normal'); doc.setFontSize(8.5);
 					doc.text(`Tingkatan: ${namaTingkat}  |  Tahun Ajaran: ${namaTahun}`, cX, mT+10, {align:'center'});
 					doc.setLineWidth(0.4); doc.line(mL, mT+13, cW-mR, mT+13);
@@ -3211,12 +3795,12 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 
 					// Head tabel
 					const headRow1 = [
-						{ content:'No.',      rowSpan:2, styles:cHead },
+						{ content:'No.',      rowSpan:2, styles:{...cHead, cellWidth:10} },
 						{ content:'Komponen', rowSpan:2, styles:{...cHead, cellWidth:22} },
 						{ content:'Strategi Layanan', rowSpan:2, styles:{...cHead, cellWidth:28} },
 						{ content:'Kegiatan / Topik', rowSpan:2, styles:{...cHead, cellWidth:55} },
 						{ content:'Tujuan Layanan',   rowSpan:2, styles:{...cHead, cellWidth:55} },
-						{ content: labelSemester, colSpan: bulanList.length,
+						{ content: mode === 'tahunan' ? labelSemester : 'BULAN', colSpan: bulanList.length,
 						  styles: {...cHead, fillColor: warnaCek} }
 					];
 					const headRow2 = bulanList.map(b => ({ content:b, styles:{...cHead, cellWidth:14} }));
@@ -3264,9 +3848,10 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 							barisTampil.forEach(row => {
 								no++;
 								const bulanCells = bulanList.map(b => ({
-									content: row.bulan[b] ? '✓' : '',
+									content: '',
 									styles:  { ...cSty,
-										fillColor: row.bulan[b] ? warnaCek : [255,255,255],
+										// sel terjadwal cukup diblok warna (lebih pekat dari kepala tabel)
+										fillColor: row.bulan[b] ? (warnaCek[2] > 220 ? [91,141,214] : [224,176,60]) : [255,255,255],
 										fontStyle: row.bulan[b] ? 'bold' : 'normal'
 									}
 								}));
@@ -3289,7 +3874,7 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 						body:         bodyRows,
 						theme:        'plain',
 						columnStyles: {
-							0: { cellWidth:8  },
+							0: { cellWidth:10 },
 							1: { cellWidth:22 },
 							2: { cellWidth:28 },
 							3: { cellWidth:55 },
@@ -3302,11 +3887,12 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 
 				// ── PEMANGGILAN TABEL ───────────────────────────────────
 				if (mode === 'tahunan' || mode === 'ganjil') {
-					buatTabelSemester(['Jul','Agu','Sep','Okt','Nov','Des'], 'SEMESTER GANJIL (Juli — Desember)', [200,215,240]);
+					buatTabelSemester(['Jul','Agu','Sep','Okt','Nov','Des'], 'SEMESTER GANJIL (JULI — DESEMBER)', [200,215,240]);
 				}
 				if (mode === 'tahunan' || mode === 'genap') {
-					buatTabelSemester(['Jan','Feb','Mar','Apr','Mei','Jun'],  'SEMESTER GENAP (Januari — Juni)',   [245,235,200]);
+					buatTabelSemester(['Jan','Feb','Mar','Apr','Mei','Jun'],  'SEMESTER GENAP (JANUARI — JUNI)',   [245,235,200]);
 				}
+				if (mode === 'tahunan') gambarJadwalProgram(doc, mode, `Tingkatan: ${namaTingkat}  |  Tahun Ajaran: ${namaTahun}`);
 
 
 				// =========================================================================
@@ -3348,14 +3934,16 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 					doc.setFont(SUPERAPP_FONT,'normal'); doc.setFontSize(12);
 					let teksPenutup = `     Demikian Program Bimbingan dan Konseling ini disusun sebagai pijakan operasional pelaksanaan layanan dasar, responsif, peminatan, dan dukungan sistem di sekolah. Kami menyadari bahwa keberhasilan dan efektivitas program ini sangat bergantung pada dedikasi pelaksanaan yang konsisten, sinergi yang harmonis antar komponen pemangku kepentingan sekolah, serta dukungan aktif dari orang tua peserta didik. Melalui kolaborasi yang sinergis, diharapkan seluruh rangkaian kegiatan yang telah direncanakan dapat terlaksana dengan optimal. Evaluasi dan tindak lanjut akan terus dilakukan secara berkala dan komprehensif sebagai bahan refleksi untuk peningkatan kualitas mutu layanan Bimbingan dan Konseling di masa yang akan datang.`;
 					doc.text(teksPenutup, mL, nY, { maxWidth: cW - mL - mR, align: 'justify' });
+					// posisi nY dipindah ke akhir paragraf penutup
+					nY += doc.splitTextToSize(teksPenutup, cW - mL - mR).length * 5;
 				}
 
 				// ── HALAMAN TANDA TANGAN DINAMIS ─────────────────────────────────────────────
 				// ── HALAMAN TANDA TANGAN DINAMIS ─────────────────────────────────────────────
 				if (mode === 'tahunan') {
 					// UNTUK TAHUNAN: Tanda tangan berada di halaman Portrait, setelah Penutup
-					// Jarak diperlebar signifikan (45 point) agar tidak menabrak teks Penutup
-					nY += 45; 
+					// Jarak 20 mm di bawah akhir kalimat penutup
+					nY += 20;
 					
 					// Jika sisa kertas di bawah penutup kurang dari 50mm, otomatis buat halaman baru
 					if (nY > (doc.internal.pageSize.getHeight() - mB - 50)) {
@@ -3410,6 +3998,12 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 					doc.text(SUPERAPP_SAYA(document.getElementById('guruProfileNIP').innerText.replace(/NI[PY][:.]\s*/i,'')), signX, ttdY+33);
 				}
 
+				// Lampiran semester: Grafik Rencana Kerja, dicetak setelah tanda tangan
+				if (mode !== 'tahunan') {
+					const periode = mode === 'ganjil' ? 'Semester Ganjil (JULI — DESEMBER)' : 'Semester Genap (JANUARI — JUNI)';
+					gambarJadwalProgram(doc, mode, `Tingkatan: ${namaTingkat}  |  Tahun Ajaran: ${namaTahun}  |  ${periode}`);
+				}
+
 				window.open(doc.output('bloburl'), '_blank');
 				loadHide();
 
@@ -3443,13 +4037,14 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
             let html = '';
             dataAnggaranSementara.forEach((d, i) => {
                 html += `<tr>
-                    <td><input type="text" class="field-input py-1" value="${d.item}" onchange="dataAnggaranSementara[${i}].item=this.value" placeholder="Contoh: ATK / Konsumsi"></td>
+                    <td><input type="text" class="field-input py-1" value="${String(d.item).replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" onchange="dataAnggaranSementara[${i}].item=this.value" placeholder="Contoh: ATK / Konsumsi"></td>
                     <td><input type="number" class="field-input py-1" value="${d.vol}" onchange="dataAnggaranSementara[${i}].vol=this.value"></td>
                     <td><input type="number" class="field-input py-1" value="${d.harga}" onchange="dataAnggaranSementara[${i}].harga=this.value"></td>
                     <td><button class="btn-edit-sm" style="color:var(--red-500);" onclick="hapusBarisAnggaran(${i})"><i class="fas fa-trash"></i></button></td>
                 </tr>`;
             });
             document.getElementById('bodyAnggaran').innerHTML = html;
+            simpanDrafAnggaran();
         }
 
         function simpanAnggaranLokal() {
@@ -3620,7 +4215,95 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 			}
 		}
 
-		async function prosesCetakBankSoal(idTingkat, idTahun) {
+		// ===== Grafik analisis butir soal; mengembalikan posisi akhir untuk tanda tangan =====
+function gambarGrafikButir(doc, baris, sub, jumlahYa, totalSiswa, program) {
+    const a = alatGrafikProgram(doc, sub);
+    const angka = b => parseInt(b[4], 10) || 0;
+    const rata = list => list.length ? Math.round(list.reduce((t, b) => t + angka(b), 0) / list.length) : 0;
+    const warna = (p, sedang, tinggi) => p >= tinggi ? [220, 38, 38] : (p >= sedang ? [234, 179, 8] : [22, 163, 74]);
+    // Label panjang dibungkus ke beberapa baris (tidak dipotong); tinggi baris mengikuti isinya
+    const batang = (label, p, tinggiMin, rgb, n) => {
+        a.huruf(8);
+        const teks = doc.splitTextToSize(label, 104), jarak = 3.3;
+        const tinggi = Math.max(tinggiMin, teks.length * jarak + 1.6);
+        if (a.y + tinggi > a.H - 18) { a.halaman("GRAFIK ANALISIS BUTIR SOAL (LANJUTAN)", "portrait"); a.huruf(8); }
+        const tengah = a.y + tinggi / 2;
+        teks.forEach((t, i) => doc.text(t, 15, tengah - (teks.length - 1) * jarak / 2 + i * jarak + 1));
+        doc.setFillColor(241, 245, 249); doc.rect(122, tengah - 2.5, 60, 5, "F");
+        doc.setFillColor(...(rgb || warna(p, 41, 71))); if (p > 0) doc.rect(122, tengah - 2.5, 60 * p / 100, 5, "F");
+        const ada = n !== undefined;
+        a.huruf(8, "bold"); doc.text(`${p}%`, 184, tengah + (ada ? -0.5 : 1));
+        if (ada) { a.huruf(7); doc.text(`${n} siswa`, 184, tengah + 3); }
+        a.y += tinggi;
+    };
+    const ket = () => { a.huruf(7.5); doc.text("Hijau: Rendah (0-40%)   Kuning: Sedang (41-70%)   Merah: Tinggi (71-100%)", a.W / 2, a.y + 5, { align: "center" }); a.y += 14; };
+
+    a.halaman("GRAFIK ANALISIS BUTIR SOAL", "portrait");
+    a.huruf(10.5, "bold"); doc.text("A. Rata-rata Jawaban \"YA\" per Bidang (12 bidang)", 15, a.y); a.y += 4;
+    Object.keys(KAMUS_AUM).forEach(k => {
+        const list = baris.filter(b => b[2] === KAMUS_AUM[k]);
+        if (list.length) batang(`${k}. ${KAMUS_AUM[k]}`, rata(list), 7);
+    });
+    ket();
+    a.huruf(10.5, "bold"); doc.text("B. Diagram Bidang Layanan (rata-rata)", 15, a.y);
+    const dasar = a.y + 62;
+    ["PRIBADI", "SOSIAL", "BELAJAR", "KARIER"].forEach((nama, i) => {
+        const p = rata(baris.filter(b => b[1] === nama)), x = 15 + i * 45, t = 46 * p / 100;
+        doc.setFillColor(...warna(p, 41, 71)); if (p > 0) doc.rect(x + 10, dasar - t, 25, t, "F");
+        a.huruf(9, "bold"); doc.text(`${p}%`, x + 22.5, dasar - t - 1.5, { align: "center" });
+        a.huruf(8.5); doc.text(nama, x + 22.5, dasar + 4.5, { align: "center" });
+    });
+    doc.setDrawColor(100, 116, 139); doc.setLineWidth(0.3); doc.line(15, dasar, 195, dasar);
+    a.huruf(7.5); doc.text("Hijau: Rendah (0-40%)   Kuning: Sedang (41-70%)   Merah: Tinggi (71-100%)", a.W / 2, dasar + 10, { align: "center" });
+
+    a.halaman("BUTIR SOAL PALING MENONJOL", "portrait");
+    a.huruf(10.5, "bold"); doc.text("20 Butir dengan Jawaban \"YA\" Terbanyak", 15, a.y); a.y += 4;
+    baris.map((b, i) => ({ b, n: jumlahYa[i] })).filter(x => x.n > 0).sort((x, z) => z.n - x.n).slice(0, 20)
+        .forEach(({ b, n }) => batang(`No. ${b[0]} - ${b[3]}`, angka(b), 10, null, n));
+    ket();
+
+    a.halaman("BUTIR SOAL DENGAN JAWABAN TIDAK", "portrait");
+    a.huruf(10.5, "bold"); doc.text("20 Butir dengan Jawaban \"TIDAK\" Terbanyak", 15, a.y); a.y += 4;
+    baris.map((b, i) => ({ b, n: totalSiswa - jumlahYa[i] })).filter(x => x.n > 0).sort((x, z) => z.n - x.n).slice(0, 20)
+        .forEach(({ b, n }) => batang(`No. ${b[0]} - ${b[3]}`, Math.round(n / totalSiswa * 100), 10, [37, 99, 235], n));
+    a.huruf(7.5); doc.text("Persentase peserta didik yang menjawab \"TIDAK\" pada butir tersebut", a.W / 2, a.y + 5, { align: "center" }); a.y += 14;
+
+    // E. Rencana tindak lanjut; margin bawah 90 mm menyisakan tempat keterangan dan tanda tangan
+    const prioritas = baris.map((b, i) => ({ b, i, n: jumlahYa[i] })).filter(x => x.n > 0).sort((x, z) => z.n - x.n).slice(0, 20);
+    if (prioritas.length) {
+        const tingkat = p => p >= 71 ? "Tinggi" : (p >= 41 ? "Sedang" : "Rendah");
+        let adaUsulan = false;
+        // Komponen dan strategi diambil dari Program Layanan; yang belum diisi memakai usulan bertanda *
+        const rencana = (i, p) => {
+            const list = (program && program[i]) || [];
+            const gabung = kolom => list.map((x, n) => (list.length > 1 ? `${n + 1}. ` : "") + (x[kolom] || "-")).join("\n");
+            const usul = p >= 71 ? ["Layanan Responsif", "Konseling individu / kelompok"]
+                : (p >= 41 ? ["Layanan Dasar", "Bimbingan kelompok"] : ["Layanan Dasar", "Bimbingan klasikal"]);
+            return ["Kategori", "Strategi_Layanan"].map((kolom, k) => {
+                if (list.some(x => x[kolom])) return gabung(kolom);
+                adaUsulan = true; return usul[k] + " *";
+            });
+        };
+        const isi = prioritas.map(({ b, i, n }) => [b[0], b[3], `${angka(b)}% (${n} siswa)\n${tingkat(angka(b))}`, ...rencana(i, angka(b))]);
+        a.halaman("RENCANA TINDAK LANJUT", "portrait");
+        a.huruf(10.5, "bold"); doc.text("Tindak Lanjut 20 Butir dengan Jawaban \"YA\" Terbanyak", 15, a.y);
+        doc.autoTable({
+            startY: a.y + 3, margin: { left: 15, right: 15, top: 20, bottom: 90 },
+            head: [["No. Butir", "Pernyataan", "Jawab \"YA\"", "Komponen Layanan", "Strategi"]],
+            body: isi,
+            theme: "grid", rowPageBreak: "avoid",
+            styles: { font: SUPERAPP_FONT, fontSize: 8, cellPadding: 1.5, valign: "middle", halign: "center", textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.2 },
+            headStyles: { fillColor: [230, 230, 230], textColor: [0, 0, 0], fontStyle: "bold" },
+            columnStyles: { 0: { cellWidth: 13 }, 1: { halign: "left" }, 2: { cellWidth: 24 }, 3: { cellWidth: 30 }, 4: { cellWidth: 34 } }
+        });
+        a.y = doc.lastAutoTable.finalY;
+        if (adaUsulan) { a.huruf(7.5); doc.text("* Usulan otomatis, karena bidang ini belum diisi di Program Layanan.", 15, a.y + 4); a.y += 4; }
+    }
+    doc.setDrawColor(0, 0, 0); doc.setLineWidth(0.2);
+    return a.y;
+}
+
+async function prosesCetakBankSoal(idTingkat, idTahun) {
 			try {
 				loadShow("Menyiapkan Dokumen Analisis Soal...");
 
@@ -3682,6 +4365,9 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 					];
 				});
 
+				const resProg = await fetchAPI("read&sheet=Program Layanan");
+				const programButir = soalTingkat.map(s => (resProg.data || []).filter(p => p.ID_Bidang_Tes === s.ID_Bidang_Tes && p.ID_Tingkat === idTingkat));
+
 				// 5. Eksekusi Cetak PDF (Portrait)
 				const { jsPDF } = window.jspdf;
 				const doc = new jsPDF('p', 'mm', 'a4'); // 'p' DIUBAH MENJADI PORTRAIT
@@ -3730,6 +4416,7 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 					head: [['No.', 'Bidang', 'Fokus / Sub-Bidang', 'Pernyataan Instrumen AUM', 'Hasil ("YA")']],
 					body: dataTabel,
 					theme: 'grid',
+					rowPageBreak: 'avoid', // kalimat tidak terbelah antar halaman
 					headStyles: {
 						fillColor: [230, 230, 230], textColor: [0, 0, 0], fontStyle: 'bold',
 						halign: 'center', valign: 'middle', lineColor: [0, 0, 0], lineWidth: 0.2
@@ -3749,7 +4436,10 @@ const API_URL = SUPERAPP_CONFIG.fn("aum-api");
 
 				// 6. PENAMBAHAN TANDA TANGAN (Otomatis & Presisi)
 				let finalY = doc.lastAutoTable.finalY + 15;
+                // Grafik ditaruh setelah tabel; tanda tangan menyusul di bawah grafik terakhir
+                if (totalSiswa > 0) finalY = gambarGrafikButir(doc, dataTabel, `Tingkatan: ${namaTingkat}  |  Tahun Ajaran: ${namaTahun}`, countYa, totalSiswa, programButir) + 8;
 				
+				finalY = tulisKeterangan(doc, finalY - 6, mL, 37);
 				// Cek apakah sisa halaman cukup untuk tanda tangan (butuh sekitar 40mm)
 				if (finalY > (doc.internal.pageSize.getHeight() - 45)) {
 					doc.addPage('a4', 'portrait');

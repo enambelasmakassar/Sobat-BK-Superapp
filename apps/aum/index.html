@@ -508,10 +508,17 @@
                                 </button>
                             </div>
                             <div class="table-responsive">
-                                <table class="table-dark-clean" id="tblToken">
+                                <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">
+                                <select class="field-input" id="filterTingkatToken" onchange="renderTblToken()" style="width:auto;"></select>
+                                <button class="btn-action-blue" onclick="bukaTokenMassal()"><i class="fas fa-layer-group"></i> Token Semua Kelas</button>
+                                <button class="btn-edit-sm" onclick="ubahStatusToken('Aktif')">Aktifkan</button>
+                                <button class="btn-edit-sm" onclick="ubahStatusToken('Nonaktif')">Nonaktifkan</button>
+                                <button class="btn-edit-sm" style="color:#B91C1C;" onclick="hapusToken()"><i class="fas fa-trash"></i> Hapus yang Dipilih</button>
+                            </div>
+                            <table class="table-dark-clean" id="tblToken">
                                     <thead>
 										<tr>
-											<th>No.</th><th>Token</th><th>Kelas</th>
+											<th><input type="checkbox" id="pilihSemuaToken" onchange="document.querySelectorAll('.cek-token').forEach(x=>x.checked=this.checked)" title="Pilih semua"></th><th>No.</th><th>Token</th><th>Kelas</th>
 											<th>Tingkat</th><th>Jenjang</th><th>Tahun Ajaran</th>
 											<th>Status</th><th style="text-align:right;">Aksi</th>
 										</tr>
@@ -534,7 +541,10 @@
                                 </div>
                             </div>
 							
-							<div class="row g-3 mb-4">
+							<div style="display:flex;justify-content:flex-end;margin-bottom:10px;">
+                                <button class="btn-edit-sm" style="color:#B91C1C;" onclick="hapusIsianTerpilih()"><i class="fas fa-trash"></i> Hapus yang Dipilih</button>
+                            </div>
+                            <div class="row g-3 mb-4">
 							<div class="col-md-4">
 								<label class="field-label">Filter Kelas</label>
 								<select class="field-input" id="filterKelasHasil" onchange="filterCetakSiswa()">
@@ -715,6 +725,9 @@
 									</div>
 								</div>
 								<div class="prog-action-group" style="align-self:flex-end;">
+									<button class="btn-save-prog" id="btnHapusProg" onclick="hapusProgramSemester()" style="display:none;background:#dc2626;">
+										<i class="fas fa-trash"></i> Hapus
+									</button>
 									<button class="btn-save-prog" onclick="simpanProgramSemester()">
 										<i class="fas fa-save"></i> Simpan
 									</button>
@@ -828,14 +841,14 @@
                             </button>
                         </div>
                     </div>
-                    <div class="field-group">
-                        <label class="field-label">Nama Kelas</label>
-                        <input type="text" class="field-input" id="frmKelas">
-                    </div>
                     <div class="row g-3">
                         <div class="col-6 field-group">
-                            <label class="field-label">ID Tingkat</label>
-                            <input type="text" class="field-input" id="frmTingkat">
+                            <label class="field-label">Tingkatan</label>
+                                <select class="field-input" id="frmTingkat" onchange="isiPilihanKelas(this.value)"></select>
+                            </div>
+                            <div class="col-6 field-group">
+                                <label class="field-label">Kelas</label>
+                                <select class="field-input" id="frmKelas"></select>
                         </div>
                         <div class="col-6 field-group">
                             <label class="field-label">Status</label>
