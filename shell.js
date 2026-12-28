@@ -827,7 +827,7 @@
       isi = isi.slice().sort(function (a, b) { return b.pct - a.pct; });
       return '<div class="p-aum"><h4>' + esc(h.id_tahun || "-") + " · " + esc(tglId(h.timestamp)) + "</h4>" +
         (isi.length ? isi.map(function (t) {
-          return '<div class="p-bar' + (t.pct >= 50 ? " tinggi" : "") + '"><span>' + esc(t.bidang) + "</span><i><u style=\"width:" + Math.max(0, Math.min(100, Number(t.pct) || 0)) + '%"></u></i><b>' + esc(t.pct) + "%</b></div>";
+          return '<div class="p-bar' + (t.pct >= 71 ? " tinggi" : "") + '"><span>' + esc(t.bidang) + "</span><i><u style=\"width:" + Math.max(0, Math.min(100, Number(t.pct) || 0)) + '%"></u></i><b>' + esc(t.pct) + "%</b></div>";
         }).join("") : "<p>Rincian skor tidak terbaca.</p>") + "</div>";
     }).join("") : "<p class=\"p-kosong\">Belum ada hasil AUM pada pilihan ini.</p>";
 
