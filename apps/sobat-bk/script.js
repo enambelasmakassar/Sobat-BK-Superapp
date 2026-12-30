@@ -288,20 +288,55 @@
 			fetchPublicData();
 		};
 
-        async function fetchPublicData() {
-            try {
-                const sheetsToFetch = ["Pengumuman", "Portal", "Video", "Berita", "Karya", "Foto Galeri", "QnA", "Testimoni"];
-                for (let sheet of sheetsToFetch) {
-                    let res = await fetch(GAS_API_URL, { method: "POST", body: JSON.stringify({ action: "read", sheet: sheet }) });
-                    let dat = await res.json();
-                    
-                    let containerId = sheet.toLowerCase().replace(' ', '-') + "-container";
-                    if(sheet === "Foto Galeri") containerId = "galeri-container";
+        // ===== Simpanan data publik di browser =====
+        const KUNCI_PUBLIK = 'sobatbk_publik';
+        const UMUR_PUBLIK = 60 * 60 * 1000; // 1 jam
+        const KOLOM_PUBLIK = {
+            "Pengumuman": "id_pengumuman judul_pengumuman deskripsi_pengumuman tanggal_mulai tanggal_berakhir url_link mode_buka status",
+            "Portal": "id_portal nama_layanan deskripsi url_layanan url_ikon mode_buka status",
+            "Video": "id_video judul_video deskripsi url_youtube url_thumbnail ditambahkan_oleh status",
+            "Berita": "id_berita judul_berita kategori_berita isi_berita url_gambar_cover penulis tanggal_publikasi status",
+            "Karya": "id_karya judul_karya kategori_karya isi_deskripsi_karya url_gambar_karya pembuat_karya tanggal_upload status",
+            "Foto Galeri": "id_galeri judul_foto keterangan_foto url_foto tanggal_upload status",
+            "QnA": "pertanyaan jawaban status_tampil",
+            "Testimoni": "nama_pengirim peran isi_testimoni tanggal_kirim status_tampil"
+        };
+        let bukaPertama = true;
 
-                    if(dat.status === "success" && dat.data.length > 0) {
-                        let activeData = dat.data.filter(d => d.status === "Aktif" || d.status_tampil === "Tampil");
-                        
-						if(sheet === "Pengumuman") { renderPengumuman(activeData); renderBerandaPengumuman(activeData); }
+        function bacaSimpanan() {
+            try {
+                const s = JSON.parse(localStorage.getItem(KUNCI_PUBLIK));
+                return s && s.data ? s : { waktu: 0, data: {} };
+            } catch (e) { return { waktu: 0, data: {} }; }
+        }
+
+        // Guru/pengguna yang sedang login selalu mendapat data terbaru
+        function sedangLogin() {
+            try {
+                return !!(loggedInUser || sessionStorage.getItem('sesi_sobat-bk-api') || sessionStorage.getItem('sobatbk_pengguna')
+                    || sessionStorage.getItem('superapp_session') || localStorage.getItem('superapp_session'));
+            } catch (e) { return !!loggedInUser; }
+        }
+
+        function tampilWaktu(waktu) {
+            const beranda = document.getElementById('page-beranda');
+            if (!beranda || !waktu) return;
+            let el = document.getElementById('info-diperbarui');
+            if (!el) {
+                el = document.createElement('p');
+                el.id = 'info-diperbarui';
+                el.style.cssText = 'text-align:right;padding:6px 16px 0;font-size:11px;font-weight:600;color:#94a3b8;';
+                beranda.prepend(el);
+            }
+            el.textContent = 'Diperbarui ' + new Date(waktu).toLocaleString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+        }
+
+        function tampilSheet(sheet, activeData) {
+            let containerId = sheet.toLowerCase().replace(' ', '-') + "-container";
+            if(sheet === "Foto Galeri") containerId = "galeri-container";
+
+            if (activeData.length > 0) {
+                if(sheet === "Pengumuman") { renderPengumuman(activeData); renderBerandaPengumuman(activeData); }
                         if(sheet === "Portal") { const abjad = [...activeData].sort((a, b) => String(a.nama_layanan || '').localeCompare(String(b.nama_layanan || ''), 'id', { sensitivity: 'base' })); renderPortal(abjad); renderBerandaPortal(activeData); updateStatistik("Portal", activeData); }
 						if(sheet === "Video") { renderVideo(activeData); renderBerandaVideo(activeData); updateStatistik("Video", activeData); }
 						if(sheet === "Berita") {
@@ -319,31 +354,82 @@
 						if(sheet === "Foto Galeri") { renderGaleri(activeData); renderBerandaGaleri(activeData); }
 						if(sheet === "QnA") renderQnA(activeData);
 						if(sheet === "Testimoni") { renderTestimoni(activeData); renderBerandaTestimoni(activeData); }
-                    } else {
-						if(sheet === "Pengumuman") renderBerandaPengumuman([]);
-						if(sheet === "Berita") renderBerandaBerita([]);
-						if(sheet === "Portal") renderBerandaPortal([]);
-                        if(document.getElementById(containerId)) {
-                            document.getElementById(containerId).innerHTML = `<p class="col-span-full w-full text-center text-slate-400 italic text-sm py-10 border border-dashed border-slate-200 rounded-2xl bg-white">Belum ada data ${sheet}.</p>`;
-                        }
-                    }
+            } else {
+                if(sheet === "Pengumuman") renderBerandaPengumuman([]);
+                if(sheet === "Berita") { publicDataDB.berita = []; renderBerandaBerita([]); }
+                if(sheet === "Karya") publicDataDB.karya = [];
+                if(sheet === "Portal") renderBerandaPortal([]);
+                if(sheet === "Video") renderBerandaVideo([]);
+                if(sheet === "Testimoni") renderBerandaTestimoni([]);
+                if(sheet === "Foto Galeri") { const t = document.getElementById('galeri-track'); if (t) t.innerHTML = ''; }
+                if(document.getElementById(containerId)) {
+                    document.getElementById(containerId).innerHTML = `<p class="col-span-full w-full text-center text-slate-400 italic text-sm py-10 border border-dashed border-slate-200 rounded-2xl bg-white">Belum ada data ${sheet}.</p>`;
                 }
-            } catch (error) { console.error("Gagal menarik data", error); }
+            }
         }
-		
+
+        // paksa = true: selalu ambil dari server (tombol Perbarui data)
+        async function fetchPublicData(paksa) {
+            const simpanan = bacaSimpanan();
+            const muatUlang = bukaPertama && ((performance.getEntriesByType('navigation')[0] || {}).type === 'reload');
+            bukaPertama = false;
+            const semua = Object.keys(KOLOM_PUBLIK);
+            const sudahTampil = {};
+
+            // 1. Tampilkan simpanan lebih dulu
+            semua.forEach(sheet => {
+                const rows = simpanan.data[sheet];
+                if (!rows) return;
+                try { tampilSheet(sheet, rows.map(r => ({ ...r }))); sudahTampil[sheet] = JSON.stringify(rows); }
+                catch (e) { console.error("Simpanan " + sheet, e); }
+            });
+            tampilWaktu(simpanan.waktu);
+
+            // 2. Masih baru: cukup periksa Pengumuman
+            const masihBaru = !paksa && !muatUlang && !sedangLogin()
+                && Date.now() - simpanan.waktu < UMUR_PUBLIK && semua.every(x => simpanan.data[x]);
+            if (!masihBaru && window.muatKontak) window.muatKontak().catch(e => console.error("Kontak", e));
+
+            let berhasil = true;
+            for (let sheet of (masihBaru ? ["Pengumuman"] : semua)) {
+                try {
+                    let res = await fetch(GAS_API_URL, { method: "POST", body: JSON.stringify({ action: "read", sheet: sheet }) });
+                    let dat = await res.json();
+                    if (dat.status !== "success") throw new Error(dat.message || "gagal");
+
+                    const kolom = KOLOM_PUBLIK[sheet].split(' ');
+                    const rows = dat.data
+                        .filter(d => d.status === "Aktif" || d.status_tampil === "Tampil")
+                        .map(d => Object.fromEntries(kolom.filter(k => k in d).map(k => [k, d[k]])));
+                    simpanan.data[sheet] = rows;
+                    // Gambar ulang hanya kalau isinya berubah
+                    if (sudahTampil[sheet] !== JSON.stringify(rows)) tampilSheet(sheet, rows.map(r => ({ ...r })));
+                } catch (error) {
+                    berhasil = false;
+                    console.error("Gagal menarik data " + sheet, error);
+                    if (!sudahTampil[sheet]) tampilSheet(sheet, []);
+                }
+            }
+
+            if (berhasil && !masihBaru) simpanan.waktu = Date.now();
+            try { localStorage.setItem(KUNCI_PUBLIK, JSON.stringify(simpanan)); } catch (e) {}
+            tampilWaktu(simpanan.waktu);
+            return berhasil;
+        }
+
 		async function refreshPublicData() {
 			const icon = document.getElementById('icon-refresh');
 			const btn = document.getElementById('btn-refresh');
 			icon.classList.add('animate-spin');
 			btn.disabled = true;
-			await fetchPublicData();
+			const berhasil = await fetchPublicData(true);
 			icon.classList.remove('animate-spin');
 			btn.disabled = false;
 			Swal.fire({
 				toast: true,
 				position: 'top-end',
-				icon: 'success',
-				title: 'Data berhasil diperbarui!',
+				icon: berhasil ? 'success' : 'warning',
+				title: berhasil ? 'Data berhasil diperbarui!' : 'Sebagian data belum bisa diperbarui.',
 				showConfirmButton: false,
 				timer: 2000,
 				timerProgressBar: true,

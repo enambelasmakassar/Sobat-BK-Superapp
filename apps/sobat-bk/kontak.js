@@ -70,8 +70,10 @@
     beranda.append(s);
   }
 
+  function simpan() { try { localStorage.setItem("sobatbk_kontak", JSON.stringify(data)); } catch (e) {} }
+
   function muat() {
-    return api({ action: "kontak" }).then(function (r) { if (r.status === "success") { data = r.data; tampil(); } return r; });
+    return api({ action: "kontak" }).then(function (r) { if (r.status === "success") { data = r.data; simpan(); tampil(); } return r; });
   }
 
   function formulir() {
@@ -106,7 +108,7 @@
         e.preventDefault(); simpan.disabled = true; pesan.textContent = "Menyimpan…";
         var baru = Object.fromEntries(new FormData(f));
         api({ action: "kontak_simpan", data: baru }).then(function (r) {
-          if (r.status === "success") { data = baru; tampil(); pesan.textContent = "Tersimpan."; } else pesan.textContent = r.message || "Gagal menyimpan.";
+          if (r.status === "success") { data = baru; simpan(); tampil(); pesan.textContent = "Tersimpan."; } else pesan.textContent = r.message || "Gagal menyimpan.";
         }).catch(function () { pesan.textContent = "Tidak dapat terhubung."; }).then(function () { simpan.disabled = false; });
       };
       d.append(f); d.onclose = function () { d.remove(); }; document.body.append(d); d.showModal();
@@ -129,5 +131,7 @@
     tombol.append(ikon, teks); tombol.onclick = formulir;
     acuan.after(tombol);
   }, 500);
-  muat().catch(function (e) { console.error("Kontak", e); });
+  // Tampilkan simpanan dulu; data terbaru diambil oleh fetchPublicData()
+  try { data = JSON.parse(localStorage.getItem("sobatbk_kontak")) || {}; tampil(); } catch (e) {}
+  window.muatKontak = muat;
 })();
