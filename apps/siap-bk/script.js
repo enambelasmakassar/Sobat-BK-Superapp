@@ -5328,7 +5328,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
 
                 // Tahun Berjalan (Otomatis mengambil tahun saat ini)
                 infoBawahY += 8;
-                const tahunBerjalan = new Date().getFullYear().toString();
+                const tahunBerjalan = (window.tglCetakManual() || String(new Date().getFullYear())).slice(0, 4);
                 doc.setFont(SUPERAPP_FONT, "bold"); doc.setFontSize(11);
                 doc.setTextColor(15, 30, 50); 
                 doc.text(tahunBerjalan, kananX, infoBawahY, { align: 'right' });
@@ -5976,7 +5976,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                 doc.text(`${SUPERAPP_NOID(guruBK.status_id, guruBK.nip || '-')}`, kananX, infoBawahY, { align: 'right' });
 
                 infoBawahY += 8;
-                const tahunBerjalan = new Date().getFullYear().toString();
+                const tahunBerjalan = (window.tglCetakManual() || String(new Date().getFullYear())).slice(0, 4);
                 doc.setFont(SUPERAPP_FONT, "bold"); doc.setFontSize(11);
                 doc.setTextColor(15, 30, 50);
                 doc.text(tahunBerjalan, kananX, infoBawahY, { align: 'right' });

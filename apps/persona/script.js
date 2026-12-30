@@ -1752,6 +1752,65 @@
       style.innerHTML = `@media print { @page { size: A4 ${mode}; margin: 1cm; } }`;
     }
 
+    // ===== GRAFIK KELAS UNTUK CETAK REKAP (1 halaman, data sama dengan beranda guru) =====
+    function peGrafikRekapHTML(kls, tesType, ttd) {
+      const daftar = peDaftarKelas(kls), avg = peRataKelas(daftar), semua = tesType === 'all';
+      const ids = semua ? Object.keys(PE_META) : [tesType];
+      const lebarKertas = tesType !== 'T03';
+
+      const kartu = id => {
+        const t = PE_META[id], peserta = daftar.filter(s => peAda(s.m, id));
+        const judul = `<div style="font-weight:bold;font-size:${semua ? 12 : 14}px;border-bottom:2px solid ${t.warna};padding-bottom:3px;">${peEsc(t.nama)}</div>`;
+        if (!peserta.length) return `<div>${judul}<p>Belum ada siswa yang mengerjakan tes ini.</p></div>`;
+        const rows = peTingkatDim(id, peSkor(avg, id));
+        const dom = `<div style="margin:3px 0;">Dominan di kelas: <b>${peEsc(peIstilah(avg[t.dom]))}</b> · ${peserta.length} dari ${daftar.length} siswa sudah tes</div>`;
+        let grafik;
+        if (id === 'T03') {
+          const mx = Math.max(...rows.map(r => r.skor)), tg = 120;
+          grafik = `<svg viewBox="0 0 460 170" style="display:block;margin:auto;width:100%;max-height:${semua ? 105 : 250}px;">${rows.map((r, i) => {
+            const h = mx ? r.skor / mx * tg : 0, x = 60 + i * 130;
+            return `<rect x="${x}" y="${145 - h}" width="80" height="${h}" fill="${t.warna}" fill-opacity="${r.skor === mx ? 1 : .4}"/><text x="${x + 40}" y="${139 - h}" text-anchor="middle" font-size="13" font-weight="bold">${r.skor}</text><text x="${x + 40}" y="163" text-anchor="middle" font-size="13">${peEsc(r.label)}</text>`;
+          }).join('')}<line x1="40" y1="145" x2="420" y2="145" stroke="#6B7280"/></svg>`;
+        } else {
+          // Radar versi cetak; viewBox dilebarkan supaya label panjang tidak terpotong
+          grafik = peRadar(rows.map(r => ({ label: r.label, skor: r.skor, lo: r.lo, hi: r.hi })), () => false)
+            .replace('width="340" height="250" viewBox="0 0 340 250"', 'width="100%" viewBox="-75 0 490 250"')
+            .replace(/style="flex:none;max-width:100%;height:auto;/, `style="display:block;margin:auto;max-height:${semua ? 110 : (lebarKertas ? 240 : 300)}px;`)
+            .replace(/#1E3A8A/g, t.warna);
+        }
+        const tinggi = semua ? 11 : 24, huruf = semua ? 9 : 11.5;
+        const batang = rows.map(r => `<div style="display:flex;align-items:center;gap:6px;height:${tinggi}px;font-size:${huruf}px;">
+          <div style="width:${semua ? 140 : 190}px;flex:none;text-align:right;white-space:nowrap;">${peEsc(r.label)}</div>
+          <div style="flex:1;height:${semua ? 7 : 11}px;background:#E5E7EB;"><div style="width:${r.pct}%;height:100%;background:${t.warna};"></div></div>
+          <div style="width:${semua ? 52 : 110}px;">${r.persenSaja ? r.pct + '%' : r.skor + '/' + r.hi}${!semua && r.tingkat ? ' · ' + r.tingkat : ''}</div></div>`).join('');
+        const atas = lebarKertas && !semua
+          ? `<div style="display:flex;gap:20px;align-items:center;"><div style="flex:1;">${grafik}</div><div style="flex:1;">${batang}</div></div>`
+          : grafik + batang;
+        const ket = id === 'T04' ? `<div style="margin-top:3px;font-size:${semua ? 9.5 : 11}px;"><b>Catatan:</b> Ketidakstabilan Emosi yang tinggi itu kurang baik, artinya siswa cenderung lebih mudah cemas dan perlu pendampingan.</div>` : '';
+        return `<div style="break-inside:avoid;">${judul}${dom}${atas}${ket}</div>`;
+      };
+
+      // Jumlah siswa per hasil dominan (skor seri dihitung di tiap hasil), sama seperti beranda
+      const sebaran = (id, maks) => {
+        const c = {};
+        daftar.filter(s => peAda(s.m, id)).forEach(s => peDominanList(id, s.m).map(peIstilah).forEach(k => { c[k] = (c[k] || 0) + 1; }));
+        return Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, maks);
+      };
+
+      let isi;
+      if (semua) {
+        const ringkas = `<div><div style="font-weight:bold;font-size:12px;border-bottom:2px solid #111;padding-bottom:3px;">Hasil dominan terbanyak (jumlah siswa)</div>${ids.map(id => `<div style="margin-top:8px;font-size:10.5px;"><b style="color:${PE_META[id].warna};">${peEsc(PE_META[id].pendek)}</b><br>${sebaran(id, 3).map(x => `${peEsc(x[0])}: <b>${x[1]}</b>`).join(' · ') || '-'}</div>`).join('')}</div>`;
+        isi = `<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 18px;font-size:10px;">${ids.map(kartu).join('')}${ringkas}</div>`;
+      } else {
+        const data = sebaran(tesType, 9), total = daftar.filter(s => peAda(s.m, tesType)).length;
+        isi = kartu(tesType) + (data.length ? `<div style="margin-top:16px;break-inside:avoid;"><div style="font-weight:bold;margin-bottom:5px;">Jumlah siswa per hasil dominan</div>${data.map(x => `<div style="display:flex;align-items:center;gap:6px;height:18px;font-size:11px;"><div style="width:170px;text-align:right;">${peEsc(x[0])}</div><div style="flex:1;height:11px;background:#E5E7EB;"><div style="width:${x[1] * 100 / total}%;height:100%;background:${PE_META[tesType].warna};"></div></div><div style="width:110px;">${x[1]} siswa (${Math.round(x[1] * 100 / total)}%)</div></div>`).join('')}</div>` : '');
+      }
+
+      return `<div class="print-page" style="${PE_CSS_WARNA}break-before:page;page-break-after:auto;padding-bottom:0;font-family:var(--font-cetak);color:black;font-size:12px;line-height:1.35;">
+        <h3 style="text-align:center;font-size:14px;margin:0 0 12px;">GRAFIK HASIL ASESMEN KELAS ${peEsc(kls)}</h3>${isi}
+        <div style="display:flex;justify-content:flex-end;margin-top:${semua ? 24 : 36}px;break-inside:avoid;text-align:center;line-height:1.3;">${ttd}</div></div>`;
+    }
+
     async function triggerPrintTabelRekap() {
       const kls = document.getElementById("guru-select-kelas").value;
       const tesType = document.getElementById("guru-select-tes").value;
@@ -1770,8 +1829,8 @@
         
         siswaDiKelas.sort((a, b) => String(a[2]).localeCompare(String(b[2])));
 
-        // 1. ORIENTASI KERTAS: Hanya T02 yang Landscape
-        setPrintOrientation(tesType === 'T02' ? 'landscape' : 'portrait');
+        // 1. ORIENTASI KERTAS: semua Landscape, kecuali T03
+        setPrintOrientation(tesType === 'T03' ? 'portrait' : 'landscape');
 
         // 2. LOGIKA MERGE & ANTI-ERROR NISN
         let mergedMap = {};
@@ -1844,7 +1903,7 @@
           trHtml += `
             <tr>
               <td style="padding:6px; border:1px solid black; text-align:center;">${idx+1}</td>
-              <td style="padding:6px; border:1px solid black;">${s[2]}</td>
+              <td style="padding:6px; border:1px solid black; white-space:nowrap;">${s[2]}</td>
               <td style="padding:6px; border:1px solid black; text-align:center;">${nisnTarget}</td>
               <td style="padding:6px; border:1px solid black; text-align:center;">${jk}</td>
               ${tdData}
@@ -1892,6 +1951,15 @@
 
         const printContainer = document.getElementById("print-container");
 
+        await peMuatRoster();
+        const ttdHTML = `
+              <div style="width: 250px; font-size: 12px;">
+                <p>${SUPERAPP_KOTA()}, ${tanggalTtdPilihan() || formatTanggalCetak}</p>
+                <p>Guru Bimbingan dan Konseling,</p>
+                <p style="margin-top: 60px; font-weight: bold; text-decoration: underline;">${sessionData.nama}</p>
+                <p>${SUPERAPP_SAYA(sessionData.nisn_nip)}</p>
+              </div>`;
+
         printContainer.innerHTML = `
           <div class="print-page" style="font-family: var(--font-cetak); color: black; line-height: 1.4; font-size: 12px;">
             <div style="display: flex; align-items: center; border-bottom: 4px double black; padding-bottom: 10px; margin-bottom: 15px; text-align: center;">
@@ -1932,15 +2000,8 @@
             
             ${infoInstrumen}
 
-            <div style="width: 100%; margin-top: 30px; display: flex; justify-content: flex-end; page-break-inside: avoid; text-align: center;">
-              <div style="width: 250px; font-size: 12px;">
-                <p>${SUPERAPP_KOTA()}, ${tanggalTtdPilihan() || formatTanggalCetak}</p>
-                <p>Guru Bimbingan dan Konseling,</p>
-                <p style="margin-top: 60px; font-weight: bold; text-decoration: underline;">${sessionData.nama}</p>
-                <p>${SUPERAPP_SAYA(sessionData.nisn_nip)}</p>
-              </div>
-            </div>
           </div>
+          ${peGrafikRekapHTML(kls, tesType, ttdHTML)}
         `;
 
         proAlert.close();
