@@ -601,9 +601,47 @@
     masuk({ action: "login", username: u, password: p }, $("lg-remember").checked);
   });
 
+  // Animasi gembok saat PIN diperiksa: berputar, lalu terbuka (benar) atau bergetar merah (salah)
+  function animasiGembok() {
+    if (!document.getElementById("css-gembok")) {
+      var c = document.createElement("style"); c.id = "css-gembok";
+      c.textContent = ".gbk{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:rgba(11,20,64,.88);color:#fff;font-weight:700}" +
+        ".gbk-bulat{position:relative;width:132px;height:132px;display:flex;align-items:center;justify-content:center;color:#f6c945}" +
+        ".gbk-bulat:before{content:'';position:absolute;inset:0;border-radius:50%;border:5px solid #ffffff2b;border-top-color:#f6c945;animation:gbk-putar .8s linear infinite}" +
+        ".gbk svg{width:68px;height:68px;overflow:visible}.gbk-kait{transition:transform .35s ease;transform-origin:17px 11px}" +
+        ".gbk.benar .gbk-bulat{color:#4ade80}.gbk.benar .gbk-bulat:before{animation:none;border-color:#4ade80}" +
+        ".gbk.benar .gbk-kait{transform:translateY(-4px) rotate(-35deg)}" +
+        ".gbk.salah .gbk-bulat{color:#f87171;animation:gbk-getar .45s ease 2}.gbk.salah .gbk-bulat:before{animation:none;border-color:#f87171}" +
+        "@keyframes gbk-putar{to{transform:rotate(360deg)}}@keyframes gbk-getar{0%,100%{transform:translateX(0)}25%{transform:translateX(-12px)}75%{transform:translateX(12px)}}";
+      document.head.appendChild(c);
+    }
+    var m = document.createElement("div"), mulai = Date.now();
+    m.className = "gbk"; m.setAttribute("role", "status");
+    m.innerHTML = '<div class="gbk-bulat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<path class="gbk-kait" d="M7 11V7a5 5 0 0 1 10 0v4"/><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M12 15v2"/></svg></div><p></p>';
+    var teks = m.querySelector("p"); teks.textContent = "Memeriksa PIN\u2026";
+    document.body.appendChild(m);
+    return {
+      tutup: function () { m.remove(); },
+      hasil: function (benar) {
+        return new Promise(function (selesai) {
+          setTimeout(function () {
+            m.classList.add(benar ? "benar" : "salah");
+            teks.textContent = benar ? "Berhasil masuk" : "Gagal masuk";
+            setTimeout(function () { m.remove(); selesai(); }, 1000);
+          }, Math.max(0, 600 - (Date.now() - mulai)));
+        });
+      }
+    };
+  }
+
   function masuk(data, ingat) {
     var btn = $("lg-submit"); btn.disabled = true; btn.textContent = "Memeriksa…"; setMsg($("login-msg"), "");
+    var gembok = data.pin || data.pin_baru ? animasiGembok() : null;
     api(data)
+      .then(function (r) {
+        return gembok ? gembok.hasil(r.status === "success").then(function () { return r; }) : r;
+      })
       .then(function (r) {
         if (r.status === "perlu_pin") return formPin("Masukkan PIN", [["pin", "PIN 6 angka"]], function (v) {
           masuk({ action: "login", username: data.username, password: data.password, pin: v.pin }, ingat);
@@ -623,7 +661,7 @@
         showApp();
         popup("👋", greet() + "!", "Selamat datang, " + (session.user.nama || session.user.username) + ". Selamat bertugas mendampingi siswa.", "Mulai bekerja");
       })
-      .catch(function () { setMsg($("login-msg"), "Tidak dapat terhubung ke server. Periksa internet Anda."); })
+      .catch(function () { if (gembok) gembok.tutup(); setMsg($("login-msg"), "Tidak dapat terhubung ke server. Periksa internet Anda."); })
       .finally(function () { btn.disabled = false; btn.textContent = "Masuk"; });
   }
 
