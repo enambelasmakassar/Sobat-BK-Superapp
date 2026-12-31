@@ -2604,6 +2604,9 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
         }
 
         // --- PDF FUNCTION (UPDATED - BACK TO ORIGINAL WITH PRO STYLING) ---
+        // Foto yang sudah diunduh disimpan di memori (hilang saat halaman dimuat ulang, tidak ditulis ke perangkat).
+        // Kuncinya memuat daftar ID foto, jadi bila foto diganti otomatis diunduh lagi.
+        const cacheFoto = new Map();
         const KOLOM_NAMA = /^(Nama_Siswa(_[12])?|Anggota_Kelompok_Siswa|Nama_Konsulti)$/;
         async function generatePDF(data, filename, isRecap, subTitle = "") {
             const { jsPDF } = window.jspdf;
@@ -2786,42 +2789,288 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                 }
             } else {
                 // === MODE LAPORAN SATUAN ===
-                const item = data[0]; 
-                // Kotak Judul
-                doc.setFillColor(240, 240, 240); doc.rect(centerX - 60, startY - 5, 120, 10, 'F');
-                doc.setFont(SUPERAPP_FONT, "bold"); doc.setFontSize(12); doc.setTextColor(0, 0, 0); 
-                doc.text(`LAPORAN ${currentTitle.toUpperCase()}`, centerX, startY + 1.5, { align: 'center' });
-                
-                let currentY = startY + 15;
-                const excludedKeys = ['ID_Unik', 'rowIndex', 'Created_By', 'created_at', 'NISN_Anggota', 'NISN_1', 'NISN_2'];
-                // Untuk mediasi, sembunyikan Kelas_1 & Kelas_2 karena sudah menyatu di Nama_Siswa_1/2
-                if (currentSheet === '14_Mediasi') {
-                    excludedKeys.push('Kelas_1', 'Kelas_2');
-                }
-                const keys = Object.keys(item).filter(k => !excludedKeys.includes(k));
-                
-                const bodyData = keys.map(key => {
-                    let val = item[key] || '-';
-                    if(key.includes('Tanggal')) val = formatTanggalIndo(val);
-                    if(KOLOM_NAMA.test(key)) val = Siswa.beri(val, item);
-                    return [toProperCase(key.replace(/_/g, ' ')), String(val)];
-                });
+                const item = data[0];
+                const kiri = 15, lebar = pageWidth - 30, batas = pageHeight - 15;
+                const RUANG_TTD = 50; // jarak + tinggi tanda tangan
+                const NAVY = [18, 53, 91], TEKS = [30, 41, 59], ABU = [100, 116, 139], GARIS = [203, 213, 225];
+                let y = startY - 5;
 
-                doc.autoTable({
-                    startY: currentY, head: [['DATA / INFORMASI', 'KETERANGAN']], body: bodyData, theme: 'grid', 
-                    // Font Times 11 & Padding diperkecil jadi 1.5 (agar baris lebih rapat)
-                    styles: { font: SUPERAPP_FONT, fontSize: 11, cellPadding: 1.5, lineColor: [0, 0, 0], lineWidth: 0.1, valign: 'middle', overflow: 'linebreak' },
-                    // Background biru dibuang, diganti abu-abu terang elegan
-                    headStyles: { fillColor: [220, 220, 220], textColor: 0, fontStyle: 'bold', halign: 'center', cellPadding: 2 },
-                    // Lebar kolom DATA diperkecil jadi 45 agar kolom KETERANGAN lebih dekat
-                    columnStyles: { 0: { cellWidth: 45, fillColor: 255, fontStyle: 'bold', textColor: [0, 0, 0] }, 1: { cellWidth: 'auto', fillColor: 255, textColor: 0, halign: 'left' } },
-                    margin: { left: 15, right: 15 }
+                const excludedKeys = ['ID_Unik', 'rowIndex', 'Created_By', 'created_at', 'NISN_Anggota', 'NISN_1', 'NISN_2', 'Foto_Lampiran'];
+                // Untuk mediasi, sembunyikan Kelas_1 & Kelas_2 karena sudah menyatu di Nama_Siswa_1/2
+                if (currentSheet === '14_Mediasi') excludedKeys.push('Kelas_1', 'Kelas_2');
+
+                // Urutan isian mengikuti urutan form; kolom di luar form tetap ikut, di bagian akhir
+                const urutanForm = (getFieldsConfig(currentSheet) || []).map(f => f.key);
+                const posisi = k => { const i = urutanForm.indexOf(k); return i < 0 ? urutanForm.length : i; };
+                const sisa = Object.keys(item).filter(k => !excludedKeys.includes(k)).sort((a, b) => posisi(a) - posisi(b));
+
+                const nilai = key => {
+                    let val = item[key];
+                    if (val === undefined || val === null || val === '') val = '-';
+                    if (key.includes('Tanggal')) val = formatTanggalIndo(val);
+                    if (KOLOM_NAMA.test(key)) val = Siswa.beri(val, item);
+                    return String(val);
+                };
+                const nama = key => toProperCase(key.replace(/_/g, ' '));
+                const ambil = key => { const i = sisa.indexOf(key); if (i < 0) return null; sisa.splice(i, 1); return nilai(key); };
+                const huruf = (gaya, ukuran, warna) => { doc.setFont(SUPERAPP_FONT, gaya); doc.setFontSize(ukuran); doc.setTextColor(...warna); };
+                const perlu = tinggi => { if (y + tinggi > batas) { doc.addPage(); y = 18; } };
+
+                // RIWAYAT PERTEMUAN: siswa yang sama, jenis layanan yang sama, sampai tanggal laporan ini
+                let riwayat = [];
+                const siswaIni = typeof Siswa.daftar === 'function' ? Siswa.daftar(item) : [];
+                if (siswaIni.length === 1 && typeof activeDataList !== 'undefined') {
+                    const waktu = x => Date.parse(getItemDate(x)) || 0;
+                    riwayat = activeDataList
+                        .filter(x => { const d = Siswa.daftar(x); return d.length === 1 && Siswa.cocok(d[0], siswaIni[0]) && waktu(x) <= waktu(item); })
+                        .sort((a, b) => waktu(a) - waktu(b) || (Number(a.Konseling_Ke) || 0) - (Number(b.Konseling_Ke) || 0));
+                }
+                if (riwayat.length < 2) riwayat = [];
+
+                // PILIHAN CETAK: foto dan riwayat, hanya yang tersedia yang ditawarkan
+                let jumlahFoto = 0;
+                try { jumlahFoto = JSON.parse(item.Foto_Lampiran || '[]').length; } catch (e) { jumlahFoto = 0; }
+                if (jumlahFoto || riwayat.length) {
+                    const centang = (id, teks) => `<label class="flex items-center gap-3 py-2 text-left"><input type="checkbox" id="${id}" class="w-5 h-5" checked><span>${teks}</span></label>`;
+                    const pilih = await Swal.fire({
+                        title: 'Pilihan cetak',
+                        html: (jumlahFoto ? centang('cetak-foto', 'Sertakan foto dokumentasi') : '') + (riwayat.length ? centang('cetak-riwayat', 'Sertakan riwayat pertemuan') : ''),
+                        showCancelButton: true, confirmButtonText: 'Cetak', cancelButtonText: 'Batal',
+                        preConfirm: () => ({ foto: !!document.getElementById('cetak-foto')?.checked, riwayat: !!document.getElementById('cetak-riwayat')?.checked })
+                    });
+                    if (!pilih.isConfirmed) return;
+                    if (!pilih.value.foto) jumlahFoto = 0;
+                    if (!pilih.value.riwayat) riwayat = [];
+                }
+
+                // FOTO DOKUMENTASI (maks. 3): diambil dulu supaya tata letaknya bisa dihitung
+                let foto = [], fotoGagal = false;
+                const kunciFoto = `${currentSheet}|${item.ID_Unik}|${item.Foto_Lampiran}`;
+                if (jumlahFoto && cacheFoto.has(kunciFoto)) {
+                    foto = cacheFoto.get(kunciFoto);
+                } else if (jumlahFoto) {
+                    Swal.fire({ title: 'Menyusun Laporan...', text: 'Memuat foto dokumentasi.', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+                    try {
+                        const r = await window.apiCall({ action: 'lihatFoto', sheetName: currentSheet, id: item.ID_Unik }, 'POST', {});
+                        if (r && r.status === 'success') foto = r.data.slice(0, 3).map(f => 'data:image/jpeg;base64,' + f.data);
+                    } catch (e) { console.warn(e); }
+                    fotoGagal = foto.length < Math.min(jumlahFoto, 3);
+                    if (!fotoGagal) cacheFoto.set(kunciFoto, foto); // yang gagal dicoba lagi pada cetakan berikutnya
+                    Swal.close();
+                }
+
+                // 1. PITA JUDUL + LABEL STATUS
+                const kunciStatus = sisa.find(k => /^Status(?!_Konsulti)/.test(k) && nilai(k).length <= 20);
+                const status = kunciStatus ? ambil(kunciStatus) : null;
+                const ke = ambil('Konseling_Ke'), smt = ambil('Semester'), ta = ambil('Tahun_Ajar');
+                const sub = [ke !== null ? `Pertemuan ke-${ke}` : '', [smt !== null ? `Semester ${smt}` : '', ta !== null ? `Tahun Ajaran ${ta}` : ''].filter(Boolean).join(' ')].filter(Boolean).join('  ·  ');
+
+                // Ada status: judul di kiri, status di kanan (pita ringkas). Tanpa status: judul di tengah.
+                huruf("normal", 10.5, TEKS);
+                const lebarLabel = status !== null ? doc.getTextWidth(status) + 8 : 0;
+                const lebarJudul = lebar - 10 - (status !== null ? lebarLabel + 5 : 0);
+                const posisiJudul = status !== null ? kiri + 5 : centerX;
+                const rata = { align: status !== null ? 'left' : 'center' };
+                huruf("bold", 14, NAVY);
+                const barisJudul = doc.splitTextToSize(`LAPORAN ${currentTitle}`.toUpperCase(), lebarJudul);
+                huruf("normal", 10.5, ABU);
+                const barisSub = sub ? doc.splitTextToSize(sub.toUpperCase(), lebarJudul) : [];
+                const tinggiPita = 7 + barisJudul.length * 6 + barisSub.length * 5;
+                doc.setFillColor(230, 238, 247); doc.rect(kiri, y, lebar, tinggiPita, 'F');
+                huruf("bold", 14, NAVY); doc.text(barisJudul, posisiJudul, y + 8, rata);
+                huruf("normal", 10.5, ABU); if (barisSub.length) doc.text(barisSub, posisiJudul, y + 8 + barisJudul.length * 6, rata);
+                if (status !== null) {
+                    const tuntas = /selesai|tuntas/i.test(status);
+                    huruf("normal", 10.5, tuntas ? [8, 80, 65] : [99, 56, 6]);
+                    const x = kiri + lebar - lebarLabel - 5, atas = y + tinggiPita / 2 - 3.8;
+                    doc.setFillColor(...(tuntas ? [225, 245, 238] : [250, 238, 218]));
+                    doc.setDrawColor(...(tuntas ? [15, 110, 86] : [186, 117, 23])); doc.setLineWidth(0.3);
+                    doc.roundedRect(x, atas, lebarLabel, 7.6, 3.8, 3.8, 'FD');
+                    doc.text(status, x + lebarLabel / 2, atas + 5.1, { align: 'center' });
+                }
+                y += tinggiPita + 9;
+
+                let nomor = 0;
+                const judulBagian = teks => {
+                    perlu(24);
+                    huruf("bold", 11.5, NAVY);
+                    doc.text(`${String.fromCharCode(65 + nomor++)}. ${teks}`, kiri, y);
+                    doc.setDrawColor(...NAVY); doc.setLineWidth(0.5); doc.line(kiri, y + 2, kiri + lebar, y + 2);
+                    y += 5;
+                };
+
+                // Paragraf ditulis baris demi baris supaya uraian panjang pindah halaman tanpa terpotong
+                const paragraf = (label, isi, opsi = {}) => {
+                    const x = kiri + (opsi.kotak ? 5 : 0), w = lebar - (opsi.kotak ? 9 : 0);
+                    const tulis = (teks, gaya, ukuran, warna, penutup) => {
+                        huruf(gaya, ukuran, warna);
+                        // Tandai baris terakhir tiap alinea: baris itu (dan teks pendek) tidak direntangkan
+                        const daftarBaris = String(teks).split('\n').flatMap(alinea => {
+                            const pecah = doc.splitTextToSize(alinea, w);
+                            return pecah.map((t, i) => ({ t, akhir: i === pecah.length - 1 }));
+                        });
+                        daftarBaris.forEach(({ t: b, akhir }, n, semua) => {
+                            // Baris-baris terakhir laporan dibawa bersama tanda tangan
+                            const tersisa = semua.length - n;
+                            perlu(penutup && tersisa <= 3 ? tersisa * 5 + RUANG_TTD : 5);
+                            if (opsi.kotak) {
+                                doc.setFillColor(241, 248, 245); doc.rect(kiri, y, lebar, 5.1, 'F');
+                                doc.setFillColor(15, 110, 86); doc.rect(kiri, y, 1.2, 5.1, 'F');
+                            }
+                            huruf(gaya, ukuran, warna);
+                            const kata = b.trim().split(/\s+/);
+                            const jeda = (w - kata.reduce((t, k) => t + doc.getTextWidth(k), 0)) / (kata.length - 1);
+                            // Rata kiri-kanan, kecuali baris terakhir atau bila jarak antarkata jadi terlalu lebar
+                            if (!akhir && kata.length > 1 && jeda <= doc.getTextWidth(' ') * 3) {
+                                let px = x;
+                                kata.forEach(k => { doc.text(k, px, y + 3.7); px += doc.getTextWidth(k) + jeda; });
+                            } else doc.text(b, x, y + 3.7);
+                            y += 5;
+                        });
+                    };
+                    if (label) { perlu(10); tulis(label, "normal", 9.5, ABU); }
+                    tulis(isi, opsi.tebal ? "bold" : "normal", 10.5, TEKS, opsi.penutup);
+                    y += 1;
+                };
+
+                // 2. PEMBAGIAN ISIAN: setiap isian masuk ke tepat satu tempat
+                const polaHasil = /^(Hasil|Capaian|Kesepakatan|Tindak_Lanjut|Evaluasi|Rekomendasi|Rencana|Status(?!_Konsulti))/;
+                const polaIdentitas = /^(Tanggal|Durasi|Waktu|Tempat|Ruang|Nama_(Siswa|Konsult)|NISN|Kelas|Sasaran|Anggota|Komponen|Bidang|Aspek|Pendekatan|Teknik|Pihak|Status_Konsulti|Jenis|Bentuk_|Tingkat|Peran|Penyelenggara|Metode|Pemateri|Jumlah)/;
+                const polaPenanganan = /^(Alternatif|Eksperientasi|Analisis|Generalisasi|Tindakan|Proses|Penanganan|Upaya|Langkah)/;
+
+                const sel = [];
+                const gabung = (label, ...kunci) => {
+                    const ada = kunci.filter(k => sisa.includes(k));
+                    if (!ada.length) return;
+                    const judul = ada.length === kunci.length && label ? label : nama(ada[0]);
+                    sel.push([judul, ada.map(ambil).join('  ·  ')]);
+                };
+                ['Nama_Siswa', 'Kelas'].forEach(k => gabung(null, k));
+                sisa.filter(k => k.startsWith('Tanggal')).forEach(k => gabung(null, k));
+                gabung('Durasi dan ruang', 'Durasi', 'Ruang');
+                gabung('Durasi dan tempat', 'Durasi', 'Tempat');
+                gabung('Komponen dan bidang', 'Komponen_Layanan', 'Bidang_Bimbingan');
+                gabung('Komponen dan bidang', 'Komponen_Layanan', 'Bidang_Layanan');
+                gabung('Pendekatan dan teknik', 'Pendekatan', 'Teknik_Konseling');
+                sisa.filter(k => polaIdentitas.test(k)).forEach(k => gabung(null, k));
+
+                // Isian identitas yang sangat panjang ditulis sebagai paragraf agar tidak terpotong
+                const panjang = sel.filter(s => s[1].length > 600);
+                const kotakIsi = sel.filter(s => s[1].length <= 600);
+                if (sel.length) {
+                    judulBagian('Identitas layanan');
+                    const separuh = lebar / 2;
+                    let i = 0, baris = 0;
+                    while (i < kotakIsi.length) {
+                        huruf("normal", 10.5, TEKS);
+                        const lebarPenuh = s => s[1].length > 45 || s[1].includes('\n');
+                        const pasangan = !lebarPenuh(kotakIsi[i]) && kotakIsi[i + 1] && !lebarPenuh(kotakIsi[i + 1]);
+                        const isiBaris = pasangan ? [kotakIsi[i], kotakIsi[i + 1]] : [kotakIsi[i]];
+                        const w = pasangan ? separuh : lebar;
+                        const pecah = isiBaris.map(s => doc.splitTextToSize(s[1], w - 6));
+                        const h = 8 + Math.max(...pecah.map(p => p.length)) * 4.8;
+                        perlu(h);
+                        isiBaris.forEach((s, n) => {
+                            const x = kiri + n * separuh;
+                            doc.setFillColor(...(baris % 2 ? [255, 255, 255] : [248, 250, 252]));
+                            doc.setDrawColor(...GARIS); doc.setLineWidth(0.3); doc.rect(x, y, w, h, 'FD');
+                            huruf("normal", 9.5, ABU); doc.text(s[0], x + 3, y + 4.5);
+                            huruf("normal", 10.5, TEKS); doc.text(pecah[n], x + 3, y + 9.5);
+                        });
+                        y += h; i += isiBaris.length; baris++;
+                    }
+                    y += 2;
+                    panjang.forEach(s => paragraf(s[0], s[1]));
+                    y += 6;
+                }
+
+                // 3. URAIAN: permasalahan, penanganan, hasil
+                const hasil = sisa.filter(k => polaHasil.test(k));
+                const penanganan = sisa.filter(k => !polaHasil.test(k) && polaPenanganan.test(k));
+                const masalah = sisa.filter(k => !polaHasil.test(k) && !polaPenanganan.test(k));
+                const adaMasalah = sisa.some(k => /Masalah|Kasus|Kronologi|Pelanggaran/.test(k));
+                const tanpaLabel = /^(Identifikasi_Masalah|Penjelasan_Masalah|Alternatif_Pemecahan|Hasil)$/;
+                const utama = /^(Identifikasi_Masalah|Pokok_Masalah|Topik|Nama_Kegiatan|Nama_Prestasi)/;
+                [
+                    [adaMasalah ? 'Permasalahan' : 'Uraian layanan', masalah, false],
+                    ['Penanganan', penanganan, false],
+                    ['Hasil', hasil, true]
+                ].filter(b => b[1].length).forEach(([judul, kunci, kotak], nomorBagian, semuaBagian) => {
+                    const terakhir = nomorBagian === semuaBagian.length - 1;
+                    const berlabel = k => !(tanpaLabel.test(k) || utama.test(k));
+                    if (terakhir && !foto.length && !riwayat.length) {
+                        // Bagian penutup + tanda tangan tidak dipisah, selama muat dalam satu halaman
+                        huruf("normal", 10.5, TEKS);
+                        const tinggi = kunci.reduce((t, k) => t + doc.splitTextToSize(nilai(k), lebar - 9).length * 5 + (berlabel(k) ? 5 : 0) + 1, 5);
+                        if (tinggi + RUANG_TTD <= batas - 18) perlu(tinggi + RUANG_TTD);
+                    }
+                    judulBagian(judul);
+                    kunci.forEach((k, n) => paragraf(berlabel(k) ? nama(k) : null, nilai(k), { kotak, tebal: utama.test(k), penutup: terakhir && !foto.length && !riwayat.length && n === kunci.length - 1 }));
+                    y += 6;
                 });
+                // RIWAYAT: garis waktu; paling banyak 6 pertemuan terakhir
+                if (riwayat.length) {
+                    const tampil = riwayat.slice(-6), lewat = riwayat.length - tampil.length;
+                    const barisRiwayat = tampil.map((x, i) => {
+                        const kStatus = Object.keys(x).find(k => /^Status(?!_Konsulti)/.test(k));
+                        const topik = ['Identifikasi_Masalah', 'Topik_Layanan', 'Uraian_Topik', 'Deskripsi_Kasus', 'Pokok_Masalah', 'Kronologi_Masalah', 'Topik_Bahasan', 'Tujuan_Kunjungan', 'Deskripsi_Peristiwa', 'Jenis_Pelanggaran', 'Nama_Prestasi', 'Alasan_Rujukan'].map(k => x[k]).find(v => v) || '-';
+                        huruf("normal", 10, TEKS);
+                        const pecah = doc.splitTextToSize(String(topik).replace(/\s+/g, ' '), lebar - 12);
+                        const sekarang = x === item || (item.ID_Unik && x.ID_Unik === item.ID_Unik);
+                        return {
+                            kepala: `Pertemuan ${x.Konseling_Ke || lewat + i + 1}  ·  ${formatTanggalIndo(getItemDate(x))}${kStatus && x[kStatus] ? '  ·  ' + x[kStatus] : ''}${sekarang ? '  (laporan ini)' : ''}`,
+                            isi: pecah.length > 2 ? [pecah[0], pecah[1] + ' ...'] : pecah, sekarang
+                        };
+                    });
+                    const tinggiRiwayat = barisRiwayat.reduce((t, r) => t + 7 + r.isi.length * 4.5, 8) + (lewat ? 5 : 0);
+                    perlu(tinggiRiwayat + (foto.length ? 0 : 36));
+                    judulBagian('Riwayat pertemuan');
+                    y += 2;
+                    if (lewat) { huruf("normal", 9.5, ABU); doc.text(`${lewat} pertemuan sebelumnya tidak ditampilkan.`, kiri + 8, y + 3); y += 5; }
+                    barisRiwayat.forEach((r, i) => {
+                        const tinggi = 7 + r.isi.length * 4.5;
+                        doc.setDrawColor(...NAVY); doc.setLineWidth(0.4);
+                        if (i < barisRiwayat.length - 1) doc.line(kiri + 2.5, y + 2.5, kiri + 2.5, y + tinggi + 2.5);
+                        doc.setFillColor(...(r.sekarang ? NAVY : [255, 255, 255])); doc.circle(kiri + 2.5, y + 2.5, 1.6, 'FD');
+                        huruf("bold", 10, NAVY); doc.text(r.kepala, kiri + 8, y + 3.7);
+                        huruf("normal", 10, TEKS); doc.text(r.isi, kiri + 8, y + 8.5);
+                        y += tinggi;
+                    });
+                    y += 6;
+                }
+
+                // 4. DOKUMENTASI: foto dan tanda tangan selalu satu halaman, tanda tangan di bawah foto
+                if (foto.length) {
+                    const kotakW = 62, kotakH = 43, jarak = 5;
+                    const jumlahBaris = Math.ceil(foto.length / 2);
+                    perlu(jumlahBaris * (kotakH + jarak) + 36);
+                    judulBagian('Dokumentasi');
+                    y += 2;
+                    foto.forEach((src, i) => {
+                        // Foto tunggal atau foto ketiga diletakkan di tengah
+                        const sendiri = i === foto.length - 1 && foto.length % 2 === 1;
+                        const x = sendiri ? centerX - kotakW / 2 : (i % 2 === 0 ? centerX - jarak / 2 - kotakW : centerX + jarak / 2);
+                        const atas = y + Math.floor(i / 2) * (kotakH + jarak);
+                        try {
+                            const ukur = doc.getImageProperties(src);
+                            const skala = Math.min(kotakW / ukur.width, kotakH / ukur.height);
+                            const w = ukur.width * skala, h = ukur.height * skala;
+                            doc.addImage(src, 'JPEG', x + (kotakW - w) / 2, atas + (kotakH - h) / 2, w, h);
+                        } catch (e) { fotoGagal = true; }
+                    });
+                    y += jumlahBaris * (kotakH + jarak) + 2;
+                }
+                if (fotoGagal) { paragraf(null, 'Catatan: foto dokumentasi tidak dapat dimuat seluruhnya.'); y += 6; }
+                doc.lastAutoTable = { finalY: y - 6 }; // posisi tanda tangan
+                doc.setDrawColor(0, 0, 0);
             }
 
+            
+doc.setDrawColor(0, 0, 0); // garis tanda tangan tetap hitam
+
             // 3. LOGIKA TANDA TANGAN (QR CODE DIHILANGKAN — hanya teks tanda tangan)
-            let finalY = doc.lastAutoTable ? doc.lastAutoTable.finalY + 15 : startY + 50;
-            const limitPage = pageHeight - 60; 
+            let finalY = doc.lastAutoTable ? doc.lastAutoTable.finalY + (isRecap ? 15 : 10) : startY + 50;
+            const limitPage = pageHeight - (isRecap ? 60 : 38); 
             if(finalY > limitPage) { doc.addPage(); finalY = 40; }
 
             const dateStr = tglCetak();
@@ -2874,7 +3123,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                 Siswa.catatan(doc);
                 const blob = doc.output('blob'); 
                 const blobURL = URL.createObjectURL(blob); 
-                window.open(blobURL, '_blank'); 
+                if (!window.open(blobURL, '_blank')) doc.save(`${filename}.pdf`); 
             } catch (e) { 
                 doc.save(`${filename}.pdf`); 
             }
