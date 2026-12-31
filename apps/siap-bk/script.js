@@ -2439,6 +2439,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
 
         function printItem(id) {
             const item = activeDataList.find(x => x.ID_Unik === id);
+            if (currentSheet !== '12_Konferensi_Kasus') { generatePDF([item], `Laporan_${currentTitle}`, false); return; }
             
             // Logika memunculkan tombol AI sesuai jenis layanan
             let btnRPL_AI = '';
@@ -2449,7 +2450,6 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
             let htmlButtons = `
                 <div class="flex flex-col gap-3 mt-4">
                     ${btnRPL_AI}
-                    <button onclick="Swal.close(); printLPL_PDF(activeDataList.find(x => x.ID_Unik === '${id}'))" class="px-5 py-3 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold rounded-xl shadow-lg hover:-translate-y-1 transition-all btn-press"><i class="fa-solid fa-file-contract mr-2"></i> Cetak Model Jurnal (LPL)</button>
                     <button onclick="Swal.close(); generatePDF([activeDataList.find(x => x.ID_Unik === '${id}')], 'Laporan_${currentTitle}', false)" class="px-5 py-3 bg-slate-600 text-white font-bold rounded-xl shadow-lg hover:-translate-y-1 transition-all btn-press"><i class="fa-solid fa-table mr-2"></i> Cetak Laporan Tabel</button>
                 </div>
             `;
@@ -2609,6 +2609,18 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
         const cacheFoto = new Map();
         const KOLOM_NAMA = /^(Nama_Siswa(_[12])?|Anggota_Kelompok_Siswa|Nama_Konsulti)$/;
         async function generatePDF(data, filename, isRecap, subTitle = "") {
+            let denganKepsek = false;
+            const centang = (id, teks, aktif) => `<label class="flex items-center gap-3 py-2 text-left"><input type="checkbox" id="${id}" class="w-5 h-5"${aktif ? ' checked' : ''}><span>${teks}</span></label>`;
+            const TEKS_KEPSEK = 'Tambahkan tanda tangan Kepala Sekolah';
+            if (isRecap) {
+                const pilih = await Swal.fire({
+                    title: 'Pilihan cetak', html: centang('cetak-kepsek', TEKS_KEPSEK, false),
+                    showCancelButton: true, confirmButtonText: 'Cetak', cancelButtonText: 'Batal',
+                    preConfirm: () => ({ kepsek: !!document.getElementById('cetak-kepsek')?.checked })
+                });
+                if (!pilih.isConfirmed) return;
+                denganKepsek = pilih.value.kepsek;
+            }
             const { jsPDF } = window.jspdf;
             const orientation = isRecap ? 'landscape' : 'portrait';
             const format = isRecap ? [330.2, 215.9] : [215.9, 330.2]; // Ukuran F4
@@ -2650,11 +2662,59 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
             // 2. ISI TABEL
             if (isRecap) {
                 // === MODE REKAP ===
-				doc.setFont(SUPERAPP_FONT, "bold"); doc.setFontSize(12);
-				doc.text(`REKAPITULASI KEGIATAN ${currentTitle.toUpperCase()}`, centerX, startY, { align: 'center' });
+                // Warna disamakan dengan cetakan Jurnal Harian / Bulanan
+                const NAVY = [15, 30, 50], KEPALA = [220, 220, 220], KARTU = [232, 235, 240], REDUP = [100, 100, 100], GARIS = [210, 214, 220], HITAM = [0, 0, 0];
+                const lebar = pageWidth - 20;
 
-				if(subTitle) { startY += 5; doc.setFontSize(11); doc.setFont(SUPERAPP_FONT, "italic"); doc.text(subTitle, centerX, startY, { align: 'center' }); }
-                
+                // Pita judul
+                doc.setFont(SUPERAPP_FONT, "bold"); doc.setFontSize(13);
+                const judul = doc.splitTextToSize(`REKAPITULASI KEGIATAN ${currentTitle.toUpperCase()}`, lebar - 10);
+                doc.setFont(SUPERAPP_FONT, "normal"); doc.setFontSize(10.5);
+                const sub = subTitle ? doc.splitTextToSize(subTitle.toUpperCase(), lebar - 10) : [];
+                const tinggiPita = 5 + judul.length * 5.5 + sub.length * 5;
+                const atasPita = startY - 5;
+                doc.setFont(SUPERAPP_FONT, "bold"); doc.setFontSize(13); doc.setTextColor(...HITAM);
+                doc.text(judul, centerX, atasPita + 6.5, { align: 'center' });
+                if (sub.length) {
+                    doc.setFont(SUPERAPP_FONT, "italic"); doc.setFontSize(11); doc.setTextColor(...HITAM);
+                    doc.text(sub, centerX, atasPita + 6.5 + judul.length * 5.5, { align: 'center' });
+                }
+                startY = atasPita + tinggiPita + 4;
+
+                // Kartu ringkasan: total, jumlah siswa, dan jumlah per status (bila layanannya punya status)
+                const kunciStatus = data.length ? Object.keys(data[0]).find(k => /^Status(?!_Konsulti)/.test(k)) : null;
+                const hitung = (ambil) => {
+                    const peta = new Map();
+                    data.forEach(row => {
+                        const v = String(ambil(row) || '').trim();
+                        if (!v || v === '-') return;
+                        const k = v.toLowerCase();
+                        if (!peta.has(k)) peta.set(k, [v, 0]);
+                        peta.get(k)[1]++;
+                    });
+                    return [...peta.values()].sort((x, z) => z[1] - x[1]);
+                };
+                // Paling banyak 5 kategori; sisanya digabung "Lainnya" (hanya di grafik/kartu, tabel tetap lengkap)
+                const ringkaskan = (daftar, n) => daftar.length <= n + 1 ? daftar
+                    : [...daftar.slice(0, n), ['Lainnya', daftar.slice(n).reduce((t, x) => t + x[1], 0)]];
+                const siswaUnik = new Set();
+                if (typeof Siswa.daftar === 'function') data.forEach(row => Siswa.daftar(row).forEach(e => siswaUnik.add(Siswa.kunci(e))));
+                const kartu = [['Total layanan', data.length]];
+                if (siswaUnik.size) kartu.push(['Jumlah siswa', siswaUnik.size]);
+                if (kunciStatus) ringkaskan(hitung(row => row[kunciStatus]), 4).forEach(x => kartu.push(x));
+                const lebarKartu = (lebar - (kartu.length - 1) * 3) / kartu.length;
+                kartu.forEach(([label, angka], i) => {
+                    const x = 10 + i * (lebarKartu + 3);
+                    doc.setFillColor(...KARTU); doc.rect(x, startY, lebarKartu, 13, 'F');
+                    doc.setFillColor(...NAVY); doc.rect(x, startY, lebarKartu, 1.2, 'F');
+                    doc.setFont(SUPERAPP_FONT, "bold"); doc.setFontSize(14); doc.setTextColor(...HITAM);
+                    doc.text(String(angka), x + lebarKartu / 2, startY + 7, { align: 'center' });
+                    doc.setFont(SUPERAPP_FONT, "normal"); doc.setFontSize(9.5); doc.setTextColor(...REDUP);
+                    doc.text(doc.splitTextToSize(String(label), lebarKartu - 4)[0], x + lebarKartu / 2, startY + 11.3, { align: 'center' });
+                });
+                doc.setTextColor(0, 0, 0);
+                startY += 13;
+
                 if(data.length > 0) {
                     const allKeys = Object.keys(data[0]);
                     let relevantKeys = [];
@@ -2744,16 +2804,23 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                     // dengan lebar kertas (tidak akan pernah meluber/kepotong).
                     const polaFieldPendek = /Tanggal|Kelas|Status|Jenis_|Tingkat|Semester|Durasi|Nama|Pihak|Anggota|Sasaran|NISN|Tempat|Peran|Metode|Link|Penyelenggara|Waktu/i;
                     const marginRekap = 10;
-                    const lebarKolomPendek = 25;
+                    let lebarKolomPendek = 25;
                     const kolomPanjangIdx = []; // index di relevantKeys yang termasuk "teks panjang"
                     relevantKeys.forEach((key, idx) => { if (!polaFieldPendek.test(key)) kolomPanjangIdx.push(idx); });
 
+                    // Bila semua kolom pendek (mis. Prestasi), lebarkan supaya tabel memenuhi halaman
+                    if (!kolomPanjangIdx.length) lebarKolomPendek = (pageWidth - marginRekap * 2 - 10) / relevantKeys.length;
+                    // Lebar minimum tiap kolom = kata terpanjang di judulnya, supaya judul tidak terpotong di tengah kata
+                    doc.setFont(SUPERAPP_FONT, "bold"); doc.setFontSize(11);
+                    const lebarJudulMin = relevantKeys.map((key, idx) => Math.max(...headerDisplay[idx + 1].split(' ').map(k => doc.getTextWidth(k))) + 4.5);
                     const jumlahKolomPendek = relevantKeys.length - kolomPanjangIdx.length;
-                    const sisaLebarRekap = (pageWidth - (marginRekap * 2)) - 10 /* kolom No */ - (jumlahKolomPendek * lebarKolomPendek);
+                    const lebarPendek = idx => Math.max(lebarKolomPendek, lebarJudulMin[idx]);
+                    const totalPendek = relevantKeys.reduce((t, key, idx) => kolomPanjangIdx.includes(idx) ? t : t + lebarPendek(idx), 0);
+                    const sisaLebarRekap = (pageWidth - (marginRekap * 2)) - 10 /* kolom No */ - totalPendek;
 
                     const lebarKolomPanjangMap = {}; // idx relevantKeys -> lebar mm
                     if (kolomPanjangIdx.length > 0) {
-                        const lebarMinimum = 20;
+                        const minimum = kolomPanjangIdx.map(idx => Math.max(/^Bidang/.test(relevantKeys[idx]) ? 28 : 20, lebarJudulMin[idx]));
                         // Bobot tiap kolom = panjang isi terpanjang di kolom itu (termasuk header)
                         const bobot = kolomPanjangIdx.map(idx => {
                             let maxLen = headerDisplay[idx + 1].length;
@@ -2761,12 +2828,10 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                             return maxLen;
                         });
                         const totalBobot = bobot.reduce((a, b) => a + b, 0) || 1;
-                        const totalMinimum = lebarMinimum * kolomPanjangIdx.length;
-                        const sisaSetelahMinimum = Math.max(sisaLebarRekap - totalMinimum, 0);
+                        const sisaSetelahMinimum = Math.max(sisaLebarRekap - minimum.reduce((a, b) => a + b, 0), 0);
 
                         kolomPanjangIdx.forEach((idx, i) => {
-                            const tambahan = sisaSetelahMinimum * (bobot[i] / totalBobot);
-                            lebarKolomPanjangMap[idx] = lebarMinimum + tambahan;
+                            lebarKolomPanjangMap[idx] = minimum[i] + sisaSetelahMinimum * (bobot[i] / totalBobot);
                         });
                     }
 
@@ -2774,25 +2839,91 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                     relevantKeys.forEach((key, idx) => {
                         const colIdx = idx + 1;
                         columnStyles[colIdx] = polaFieldPendek.test(key)
-                            ? { cellWidth: lebarKolomPendek, halign: 'center' }
-                            : { cellWidth: lebarKolomPanjangMap[idx], halign: 'left' };
+                            ? { cellWidth: lebarPendek(idx), halign: 'center' }
+                            : { cellWidth: lebarKolomPanjangMap[idx], halign: /^Bidang/.test(key) ? 'center' : 'left' };
                     });
 
                     // Cetak Tabel
                     doc.autoTable({
-                        startY: startY + 5, head: [headerDisplay], body: body, theme: 'grid',
+                        startY: startY + 4, head: [headerDisplay], body: body, theme: 'grid',
                         styles: { font: SUPERAPP_FONT, fontSize: 11, cellPadding: 1.5, lineWidth: 0.1, lineColor: 0, textColor: 0, overflow: 'linebreak' },
-                        headStyles: { fillColor: [220, 220, 220], textColor: 0, fontStyle: 'bold', lineWidth: 0.1, halign: 'center', valign: 'middle' },
+                        headStyles: { fillColor: KEPALA, textColor: 0, fontStyle: 'bold', lineWidth: 0.1, lineColor: 0, halign: 'center', valign: 'middle' },
                         columnStyles: columnStyles,
                         margin: { top: 10, left: marginRekap, right: marginRekap, bottom: 20 }
                     });
+
+                    // === GRAFIK ===
+                    const KATEGORI = {
+                        '19_Catatan_Pelanggaran': ['Jenis_Pelanggaran', 'Layanan per jenis pelanggaran'],
+                        '20_Catatan_Prestasi': ['Tingkat', 'Prestasi per tingkat'],
+                        '26_Kegiatan_NonBK': ['Jenis_Kegiatan', 'Kegiatan per jenis'],
+                        '16_Dukungan_Sistem': ['Peran_GuruBK', 'Kegiatan per peran Guru BK']
+                    };
+                    const grafik = [];
+                    const kunciBidang = ['Bidang_Bimbingan', 'Bidang_Layanan'].find(k => relevantKeys.includes(k));
+                    if (kunciBidang) grafik.push(['Layanan per bidang', ringkaskan(hitung(row => row[kunciBidang]), 5)]);
+                    else if (KATEGORI[currentSheet]) grafik.push([KATEGORI[currentSheet][1], ringkaskan(hitung(row => row[KATEGORI[currentSheet][0]]), 5)]);
+                    else if (kunciStatus) grafik.push(['Layanan per status', ringkaskan(hitung(row => row[kunciStatus]), 5)]);
+
+                    const NAMA_BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+                    let bulan = hitung(row => (String(row.Tanggal_Layanan || row.Tanggal || row.Tanggal_Kegiatan || '').match(/^\d{4}-\d{2}/) || [])[0])
+                        .sort((x, z) => x[0].localeCompare(z[0]));
+                    const dipotong = bulan.length > 12;
+                    bulan = bulan.slice(-12).map(([k, n]) => [`${NAMA_BULAN[Number(k.slice(5, 7)) - 1]} ${k.slice(2, 4)}`, n]);
+                    if (bulan.length) grafik.push([dipotong ? 'Layanan per bulan (12 bulan terakhir)' : 'Layanan per bulan', bulan, true]);
+
+                    let y = doc.lastAutoTable.finalY;
+                    const isiGrafik = grafik.filter(g => g[1].length);
+                    if (isiGrafik.length) {
+                        const lebarGrafik = (lebar - 6) / 2, ruangLabel = 72;
+                        // Label kategori: huruf kecil, ditulis lengkap (turun baris); tinggi grafik mengikuti
+                        doc.setFont(SUPERAPP_FONT, "normal"); doc.setFontSize(8);
+                        const barisLabel = isiGrafik.map(([, isi, tegak]) => tegak ? [] : isi.map(([label]) => {
+                            const teks = doc.splitTextToSize(String(label).replace(/\s+/g, ' '), ruangLabel - 3);
+                            return { teks, h: Math.max(5.5, teks.length * 3.3 + 1.8) };
+                        }));
+                        const tinggi = Math.max(44, ...barisLabel.map(b => 12 + b.reduce((t, r) => t + r.h, 0)));
+                        // Grafik dan tanda tangan selalu satu halaman
+                        if (y + 4 + tinggi > pageHeight - 48) { doc.addPage(); y = 10; } else y += 4;
+                        isiGrafik.forEach(([namaGrafik, isi, tegak], g) => {
+                            const x = isiGrafik.length === 1 ? centerX - lebarGrafik / 2 : 10 + g * (lebarGrafik + 6);
+                            const maks = Math.max(...isi.map(d => d[1]));
+                            doc.setDrawColor(...GARIS); doc.setLineWidth(0.3); doc.rect(x, y, lebarGrafik, tinggi);
+                            doc.setFont(SUPERAPP_FONT, "bold"); doc.setFontSize(10.5); doc.setTextColor(...HITAM);
+                            doc.text(namaGrafik, x + 4, y + 6);
+                            doc.setFont(SUPERAPP_FONT, "normal"); doc.setFontSize(9.5); doc.setTextColor(0, 0, 0);
+                            doc.setFillColor(...NAVY);
+                            if (tegak) {
+                                const slot = (lebarGrafik - 8) / isi.length, batang = Math.min(slot * 0.65, 14), dasar = y + tinggi - 7;
+                                isi.forEach(([label, n], i) => {
+                                    const cx = x + 4 + slot * i + slot / 2, h = 24 * n / maks;
+                                    doc.setFillColor(...NAVY); doc.rect(cx - batang / 2, dasar - h, batang, h, 'F');
+                                    doc.text(String(n), cx, dasar - h - 1.2, { align: 'center' });
+                                    doc.text(label, cx, dasar + 4.5, { align: 'center' });
+                                });
+                            } else {
+                                const panjang = lebarGrafik - ruangLabel - 18;
+                                let atas = y + 10;
+                                doc.setFontSize(8);
+                                isi.forEach(([, n], i) => {
+                                    const { teks, h } = barisLabel[g][i], w = panjang * n / maks;
+                                    doc.text(teks, x + 4, atas + 3);
+                                    doc.setFillColor(...NAVY); doc.rect(x + 4 + ruangLabel, atas + 0.4, w, 3.8, 'F');
+                                    doc.text(String(n), x + 6 + ruangLabel + w, atas + 3.3);
+                                    atas += h;
+                                });
+                            }
+                        });
+                        doc.lastAutoTable = { finalY: y + tinggi };
+                    }
+                    doc.setTextColor(0, 0, 0);
                 }
             } else {
                 // === MODE LAPORAN SATUAN ===
                 const item = data[0];
                 const kiri = 15, lebar = pageWidth - 30, batas = pageHeight - 15;
                 const RUANG_TTD = 50; // jarak + tinggi tanda tangan
-                const NAVY = [18, 53, 91], TEKS = [30, 41, 59], ABU = [100, 116, 139], GARIS = [203, 213, 225];
+                const NAVY = [15, 30, 50], TEKS = [0, 0, 0], ABU = [100, 100, 100], GARIS = [0, 0, 0];
                 let y = startY - 5;
 
                 const excludedKeys = ['ID_Unik', 'rowIndex', 'Created_By', 'created_at', 'NISN_Anggota', 'NISN_1', 'NISN_2', 'Foto_Lampiran'];
@@ -2804,10 +2935,34 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                 const posisi = k => { const i = urutanForm.indexOf(k); return i < 0 ? urutanForm.length : i; };
                 const sisa = Object.keys(item).filter(k => !excludedKeys.includes(k)).sort((a, b) => posisi(a) - posisi(b));
 
+                // NISN digabung ke kolom nama. Kolom NISN baru disembunyikan bila benar-benar sudah tergabung.
+                const nisnUntuk = {};
+                const tempelNisn = (kolomNama, kolomNisn) => {
+                    const daftar = String(item[kolomNisn] || '').split(',').map(v => v.trim()).map(v => v === '-' ? '' : v);
+                    const namaTeks = String(item[kolomNama] || '');
+                    if (!namaTeks || namaTeks === '-' || namaTeks.includes('NISN') || !daftar.some(Boolean)) return;
+                    // Jumlah nama dan NISN kelompok harus sama, supaya tidak tertukar
+                    if (kolomNama === 'Anggota_Kelompok_Siswa' && namaTeks.split(',').length !== daftar.length) return;
+                    nisnUntuk[kolomNama] = daftar;
+                    const i = sisa.indexOf(kolomNisn);
+                    if (i >= 0) sisa.splice(i, 1);
+                };
+                tempelNisn('Nama_Siswa', 'NISN');
+                if (item.Status_Konsulti === 'Siswa') tempelNisn('Nama_Konsulti', 'NISN');
+                tempelNisn('Nama_Siswa_1', 'NISN_1');
+                tempelNisn('Nama_Siswa_2', 'NISN_2');
+                tempelNisn('Anggota_Kelompok_Siswa', 'NISN_Anggota');
+
                 const nilai = key => {
                     let val = item[key];
                     if (val === undefined || val === null || val === '') val = '-';
                     if (key.includes('Tanggal')) val = formatTanggalIndo(val);
+                    const nisn = nisnUntuk[key];
+                    if (nisn && val !== '-') {
+                        // NISN ditempel di belakang nama; anggota kelompok dipasangkan sesuai urutannya
+                        const namaSiswa = key === 'Anggota_Kelompok_Siswa' ? String(val).split(',') : [String(val)];
+                        val = namaSiswa.map((n, i) => nisn[i] ? `${n.trim()} (NISN: ${nisn[i]})` : n.trim()).join(', ');
+                    }
                     if (KOLOM_NAMA.test(key)) val = Siswa.beri(val, item);
                     return String(val);
                 };
@@ -2830,18 +2985,16 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                 // PILIHAN CETAK: foto dan riwayat, hanya yang tersedia yang ditawarkan
                 let jumlahFoto = 0;
                 try { jumlahFoto = JSON.parse(item.Foto_Lampiran || '[]').length; } catch (e) { jumlahFoto = 0; }
-                if (jumlahFoto || riwayat.length) {
-                    const centang = (id, teks) => `<label class="flex items-center gap-3 py-2 text-left"><input type="checkbox" id="${id}" class="w-5 h-5" checked><span>${teks}</span></label>`;
-                    const pilih = await Swal.fire({
-                        title: 'Pilihan cetak',
-                        html: (jumlahFoto ? centang('cetak-foto', 'Sertakan foto dokumentasi') : '') + (riwayat.length ? centang('cetak-riwayat', 'Sertakan riwayat pertemuan') : ''),
-                        showCancelButton: true, confirmButtonText: 'Cetak', cancelButtonText: 'Batal',
-                        preConfirm: () => ({ foto: !!document.getElementById('cetak-foto')?.checked, riwayat: !!document.getElementById('cetak-riwayat')?.checked })
-                    });
-                    if (!pilih.isConfirmed) return;
-                    if (!pilih.value.foto) jumlahFoto = 0;
-                    if (!pilih.value.riwayat) riwayat = [];
-                }
+                const pilih = await Swal.fire({
+                    title: 'Pilihan cetak',
+                    html: (jumlahFoto ? centang('cetak-foto', 'Sertakan foto dokumentasi', true) : '') + (riwayat.length ? centang('cetak-riwayat', 'Sertakan riwayat pertemuan', true) : '') + centang('cetak-kepsek', TEKS_KEPSEK, false),
+                    showCancelButton: true, confirmButtonText: 'Cetak', cancelButtonText: 'Batal',
+                    preConfirm: () => ({ foto: !!document.getElementById('cetak-foto')?.checked, riwayat: !!document.getElementById('cetak-riwayat')?.checked, kepsek: !!document.getElementById('cetak-kepsek')?.checked })
+                });
+                if (!pilih.isConfirmed) return;
+                if (!pilih.value.foto) jumlahFoto = 0;
+                if (!pilih.value.riwayat) riwayat = [];
+                denganKepsek = pilih.value.kepsek;
 
                 // FOTO DOKUMENTASI (maks. 3): diambil dulu supaya tata letaknya bisa dihitung
                 let foto = [], fotoGagal = false;
@@ -2871,20 +3024,19 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                 const lebarJudul = lebar - 10 - (status !== null ? lebarLabel + 5 : 0);
                 const posisiJudul = status !== null ? kiri + 5 : centerX;
                 const rata = { align: status !== null ? 'left' : 'center' };
-                huruf("bold", 14, NAVY);
+                huruf("bold", 14, TEKS);
                 const barisJudul = doc.splitTextToSize(`LAPORAN ${currentTitle}`.toUpperCase(), lebarJudul);
                 huruf("normal", 10.5, ABU);
                 const barisSub = sub ? doc.splitTextToSize(sub.toUpperCase(), lebarJudul) : [];
                 const tinggiPita = 7 + barisJudul.length * 6 + barisSub.length * 5;
-                doc.setFillColor(230, 238, 247); doc.rect(kiri, y, lebar, tinggiPita, 'F');
-                huruf("bold", 14, NAVY); doc.text(barisJudul, posisiJudul, y + 8, rata);
+                doc.setFillColor(232, 235, 240); doc.rect(kiri, y, lebar, tinggiPita, 'F'); doc.setFillColor(15, 30, 50); doc.rect(kiri, y, lebar, 1.2, 'F');
+                huruf("bold", 14, TEKS); doc.text(barisJudul, posisiJudul, y + 8, rata);
                 huruf("normal", 10.5, ABU); if (barisSub.length) doc.text(barisSub, posisiJudul, y + 8 + barisJudul.length * 6, rata);
                 if (status !== null) {
-                    const tuntas = /selesai|tuntas/i.test(status);
-                    huruf("normal", 10.5, tuntas ? [8, 80, 65] : [99, 56, 6]);
+                    huruf("normal", 10.5, TEKS);
                     const x = kiri + lebar - lebarLabel - 5, atas = y + tinggiPita / 2 - 3.8;
-                    doc.setFillColor(...(tuntas ? [225, 245, 238] : [250, 238, 218]));
-                    doc.setDrawColor(...(tuntas ? [15, 110, 86] : [186, 117, 23])); doc.setLineWidth(0.3);
+                    doc.setFillColor(255, 255, 255);
+                    doc.setDrawColor(...NAVY); doc.setLineWidth(0.3);
                     doc.roundedRect(x, atas, lebarLabel, 7.6, 3.8, 3.8, 'FD');
                     doc.text(status, x + lebarLabel / 2, atas + 5.1, { align: 'center' });
                 }
@@ -2914,8 +3066,8 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                             const tersisa = semua.length - n;
                             perlu(penutup && tersisa <= 3 ? tersisa * 5 + RUANG_TTD : 5);
                             if (opsi.kotak) {
-                                doc.setFillColor(241, 248, 245); doc.rect(kiri, y, lebar, 5.1, 'F');
-                                doc.setFillColor(15, 110, 86); doc.rect(kiri, y, 1.2, 5.1, 'F');
+                                doc.setFillColor(232, 235, 240); doc.rect(kiri, y, lebar, 5.1, 'F');
+                                doc.setFillColor(15, 30, 50); doc.rect(kiri, y, 1.2, 5.1, 'F');
                             }
                             huruf(gaya, ukuran, warna);
                             const kata = b.trim().split(/\s+/);
@@ -2972,8 +3124,8 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                         perlu(h);
                         isiBaris.forEach((s, n) => {
                             const x = kiri + n * separuh;
-                            doc.setFillColor(...(baris % 2 ? [255, 255, 255] : [248, 250, 252]));
-                            doc.setDrawColor(...GARIS); doc.setLineWidth(0.3); doc.rect(x, y, w, h, 'FD');
+                            doc.setFillColor(255, 255, 255);
+                            doc.setDrawColor(...GARIS); doc.setLineWidth(0.1); doc.rect(x, y, w, h, 'FD');
                             huruf("normal", 9.5, ABU); doc.text(s[0], x + 3, y + 4.5);
                             huruf("normal", 10.5, TEKS); doc.text(pecah[n], x + 3, y + 9.5);
                         });
@@ -3069,8 +3221,8 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
 doc.setDrawColor(0, 0, 0); // garis tanda tangan tetap hitam
 
             // 3. LOGIKA TANDA TANGAN (QR CODE DIHILANGKAN — hanya teks tanda tangan)
-            let finalY = doc.lastAutoTable ? doc.lastAutoTable.finalY + (isRecap ? 15 : 10) : startY + 50;
-            const limitPage = pageHeight - (isRecap ? 60 : 38); 
+            let finalY = doc.lastAutoTable ? doc.lastAutoTable.finalY + 10 : startY + 50;
+            const limitPage = pageHeight - 38; 
             if(finalY > limitPage) { doc.addPage(); finalY = 40; }
 
             const dateStr = tglCetak();
@@ -3084,24 +3236,25 @@ doc.setDrawColor(0, 0, 0); // garis tanda tangan tetap hitam
             let sigTopY = finalY;
 
             // KONDISI 1: JIKA REKAP ATAU LAYANAN YANG BUTUH 2 TANDA TANGAN (KEPSEK & GURU BK)
-            if (false) { // TTD Kepala Sekolah dinonaktifkan: hanya Guru BK (tengah)
+            if (denganKepsek) { // Kepsek di kiri, Guru BK di kanan (seperti Jurnal)
+                const jarakTtd = isRecap ? 80 : 55, xKiri = centerX - jarakTtd, xKanan = centerX + jarakTtd;
                 
-                doc.text("Mengetahui,", 40, sigTopY, { align: 'center' });
-                doc.text(SUPERAPP_JABATAN(metaData.sekolah), 40, sigTopY + 5, { align: 'center' });
-                doc.text(`${SUPERAPP_KOTA()}, ${dateStr}`, pageWidth - 40, sigTopY, { align: 'center' });
-                doc.text("Guru Bimbingan Konseling", pageWidth - 40, sigTopY + 5, { align: 'center' });
+                doc.text("Mengetahui,", xKiri, sigTopY, { align: 'center' });
+                doc.text(SUPERAPP_JABATAN(metaData.sekolah), xKiri, sigTopY + 5, { align: 'center' });
+                doc.text(`${SUPERAPP_KOTA()}, ${dateStr}`, xKanan, sigTopY, { align: 'center' });
+                doc.text("Guru Bimbingan Konseling", xKanan, sigTopY + 5, { align: 'center' });
 
                 finalY += 25;
                 
                 // Tanda Tangan Kepsek (Kiri)
-                doc.setFont(SUPERAPP_FONT, "bold"); doc.text(namaKepsek, 40, finalY, { align: 'center' });
-                const kWidth = doc.getTextWidth(namaKepsek); doc.setLineWidth(0.2); doc.line(40 - kWidth/2, finalY + 1, 40 + kWidth/2, finalY + 1);
-                doc.setFont(SUPERAPP_FONT, "normal"); doc.text(`${SUPERAPP_NOID((metaData.sekolah || {}).status_kepsek, nipKepsek)}`, 40, finalY + 5, { align: 'center' });
+                doc.setFont(SUPERAPP_FONT, "bold"); doc.text(namaKepsek, xKiri, finalY, { align: 'center' });
+                const kWidth = doc.getTextWidth(namaKepsek); doc.setLineWidth(0.2); doc.line(xKiri - kWidth/2, finalY + 1, xKiri + kWidth/2, finalY + 1);
+                doc.setFont(SUPERAPP_FONT, "normal"); doc.text(`${SUPERAPP_NOID((metaData.sekolah || {}).status_kepsek, nipKepsek)}`, xKiri, finalY + 5, { align: 'center' });
                 
                 // Tanda Tangan Guru BK (Kanan)
-                doc.setFont(SUPERAPP_FONT, "bold"); doc.text(currentUser.nama, pageWidth - 40, finalY, { align: 'center' });
-                const bWidth = doc.getTextWidth(currentUser.nama); doc.line(pageWidth - 40 - bWidth/2, finalY + 1, pageWidth - 40 + bWidth/2, finalY + 1);
-                doc.setFont(SUPERAPP_FONT, "normal"); doc.text(`${SUPERAPP_NOID(currentUser.status_id, currentUser.nip || '-')}`, pageWidth - 40, finalY + 5, { align: 'center' });
+                doc.setFont(SUPERAPP_FONT, "bold"); doc.text(currentUser.nama, xKanan, finalY, { align: 'center' });
+                const bWidth = doc.getTextWidth(currentUser.nama); doc.line(xKanan - bWidth/2, finalY + 1, xKanan + bWidth/2, finalY + 1);
+                doc.setFont(SUPERAPP_FONT, "normal"); doc.text(`${SUPERAPP_NOID(currentUser.status_id, currentUser.nip || '-')}`, xKanan, finalY + 5, { align: 'center' });
 
             } 
             // KONDISI 2: HANYA GURU BK SAJA
