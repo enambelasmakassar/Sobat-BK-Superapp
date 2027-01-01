@@ -2380,6 +2380,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                         
                         <div class="flex items-center gap-2 border-t dark:border-slate-700 md:border-t-0 md:border-l border-gray-100 pt-3 md:pt-0 md:pl-4 flex-shrink-0 justify-center">
                             <button onclick="printItem('${item.ID_Unik}')" class="w-10 h-10 flex items-center justify-center bg-gray-100 dark:bg-slate-700 hover:bg-gray-200 dark:hover:bg-slate-600 text-slate-600 dark:text-white rounded-xl transition shadow-sm hover:scale-105 active:scale-95" title="Cetak PDF"><i class="fa-solid fa-print"></i></button>
+                            ${currentSheet === '7_Layanan_Individu' ? `<button onclick="printBeritaAcara('${item.ID_Unik}')" class="w-10 h-10 flex items-center justify-center bg-blue-50 dark:bg-blue-900/30 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 rounded-xl transition shadow-sm hover:scale-105 active:scale-95" title="Cetak Berita Acara" aria-label="Cetak Berita Acara"><i class="fa-solid fa-file-signature"></i></button>` : ''}
                             
                             ${(item['Created_By'] === currentUser.username) ? `
                                 <button onclick="editItem('${item.ID_Unik}')" class="w-10 h-10 flex items-center justify-center bg-yellow-50 dark:bg-yellow-900/30 hover:bg-yellow-100 dark:hover:bg-yellow-900/50 text-yellow-600 dark:text-yellow-400 rounded-xl transition shadow-sm hover:scale-105 active:scale-95" title="Edit"><i class="fa-solid fa-pen"></i></button>
@@ -2468,6 +2469,166 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
             });
         }
 		
+        // --- BERITA ACARA KONSELING INDIVIDU (tindak lanjut diketik saat cetak, TIDAK disimpan) ---
+        async function printBeritaAcara(id) {
+            const item = activeDataList.find(x => x.ID_Unik === id);
+            if (!item) return;
+
+            const input = (kelas, label, tipe = 'text') => `<label class="block text-xs font-bold mt-2">${label}<input type="${tipe}" class="${kelas} w-full border border-slate-300 rounded-lg px-2 py-1.5 mt-1 font-normal text-slate-800 bg-white"></label>`;
+            const barisForm = () => `<div class="ba-baris border border-slate-300 rounded-xl p-3 mb-2">${input('ba-rencana', 'Rencana tindak lanjut')}${input('ba-pj', 'Penanggung jawab')}${input('ba-batas', 'Batas waktu', 'date')}${input('ba-ket', 'Keterangan')}</div>`;
+            const pilih = await Swal.fire({
+                title: 'Tindak Lanjut',
+                html: `<div class="text-left"><p class="text-xs mb-2">Hanya untuk cetakan ini, tidak disimpan.</p><div id="ba-daftar">${barisForm()}</div><button type="button" id="ba-tambah" class="px-3 py-2 text-sm font-bold rounded-lg bg-slate-200 text-slate-700">+ Tambah baris</button></div>`,
+                showCancelButton: true, confirmButtonText: 'Cetak', cancelButtonText: 'Batal', allowOutsideClick: false,
+                didOpen: () => document.getElementById('ba-tambah').addEventListener('click', () => document.getElementById('ba-daftar').insertAdjacentHTML('beforeend', barisForm())),
+                preConfirm: () => {
+                    const isi = [...document.querySelectorAll('.ba-baris')].map(b => ({
+                        rencana: b.querySelector('.ba-rencana').value.trim(), pj: b.querySelector('.ba-pj').value.trim(),
+                        batas: b.querySelector('.ba-batas').value, ket: b.querySelector('.ba-ket').value.trim()
+                    })).filter(r => r.rencana || r.pj || r.batas || r.ket);
+                    if (isi.some(r => !r.rencana)) { Swal.showValidationMessage('Isi "Rencana tindak lanjut" pada setiap baris yang diisi.'); return false; }
+                    return isi;
+                }
+            });
+            if (!pilih.isConfirmed) return;
+            const tindakLanjut = pilih.value;
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [215.9, 330.2] }); // F4
+            const s = metaData.sekolah || {};
+            const pageWidth = doc.internal.pageSize.getWidth(), pageHeight = doc.internal.pageSize.getHeight();
+            const centerX = pageWidth / 2, kiri = 20, lebar = pageWidth - 40, batas = pageHeight - 15;
+            const NAVY = [15, 30, 50], HITAM = [0, 0, 0], REDUP = [85, 85, 85];
+
+            doc.setFont(SUPERAPP_FONT, "normal");
+            const urlKiri = s.logo_kiri || s.logo_url || "", urlKanan = s.logo_kanan || "";
+            if (urlKiri) { const img = await getBase64FromUrl(urlKiri); if (img) doc.addImage(img, 'PNG', 10, 10, 25, 25); }
+            if (urlKanan) { const img = await getBase64FromUrl(urlKanan); if (img) doc.addImage(img, 'PNG', pageWidth - 35, 10, 25, 25); }
+            let y = window.SUPERAPP_KOP(doc, s, centerX);
+            doc.setLineWidth(0.8); doc.line(10, y, pageWidth - 10, y);
+            doc.setLineWidth(0.3); doc.line(10, y + 1.2, pageWidth - 10, y + 1.2);
+            y += 6;
+
+            const huruf = (gaya, ukuran, warna) => { doc.setFont(SUPERAPP_FONT, gaya); doc.setFontSize(ukuran); doc.setTextColor(...warna); };
+            const perlu = t => { if (y + t > batas) { doc.addPage(); y = 20; } };
+            const isi = key => { const v = item[key]; return v === undefined || v === null || v === '' ? '-' : String(v); };
+
+            // Paragraf rata kiri-kanan; baris terakhir tiap alinea tetap rata kiri
+            const paragraf = (teks, gaya = 'normal', warna = HITAM, x = kiri, w = lebar) => {
+                huruf(gaya, 11, warna);
+                String(teks).split('\n').forEach(alinea => {
+                    const baris = doc.splitTextToSize(alinea, w);
+                    baris.forEach((b, i) => {
+                        perlu(5.3); huruf(gaya, 11, warna);
+                        const kata = b.trim().split(/\s+/);
+                        const jeda = (w - kata.reduce((t, k) => t + doc.getTextWidth(k), 0)) / (kata.length - 1);
+                        if (i < baris.length - 1 && kata.length > 1 && jeda <= doc.getTextWidth(' ') * 3) {
+                            let px = x; kata.forEach(k => { doc.text(k, px, y + 4); px += doc.getTextWidth(k) + jeda; });
+                        } else doc.text(b, x, y + 4);
+                        y += 5.3;
+                    });
+                });
+            };
+            const rincian = daftar => daftar.forEach(([label, v]) => {
+                huruf('normal', 11, HITAM);
+                const baris = doc.splitTextToSize(v, lebar - 42);
+                baris.forEach((b, i) => {
+                    perlu(5.3); huruf('normal', 11, HITAM);
+                    if (i === 0) { doc.text(label, kiri + 4, y + 4); doc.text(':', kiri + 38, y + 4); }
+                    doc.text(b, kiri + 42, y + 4); y += 5.3;
+                });
+            });
+            let nomor = 0;
+            const bagian = judul => {
+                perlu(22); y += 3;
+                huruf('bold', 11.5, NAVY); doc.text(`${String.fromCharCode(65 + nomor++)}. ${judul}`, kiri, y + 4);
+                doc.setDrawColor(...NAVY); doc.setLineWidth(0.5); doc.line(kiri, y + 6, kiri + lebar, y + 6);
+                y += 8.5;
+            };
+
+            // Judul
+            doc.setFillColor(232, 235, 240); doc.rect(kiri, y, lebar, 12, 'F');
+            doc.setFillColor(...NAVY); doc.rect(kiri, y, lebar, 1.2, 'F');
+            huruf('bold', 13, HITAM); doc.text('BERITA ACARA KONSELING INDIVIDU', centerX, y + 8, { align: 'center' });
+            y += 16;
+
+            // formatTanggalIndo bisa menyertakan nama hari; dibuang karena hari sudah disebut di kalimat pembuka
+            const tglLayanan = item.Tanggal_Layanan ? String(formatTanggalIndo(item.Tanggal_Layanan)).replace(/^\s*(Senin|Selasa|Rabu|Kamis|Jum'?at|Sabtu|Minggu|Ahad)\s*,?\s*/i, '') : '..........................';
+            const waktu = new Date(`${String(item.Tanggal_Layanan || '').slice(0, 10)}T00:00:00`);
+            const hari = isNaN(waktu) ? '................' : ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][waktu.getDay()];
+            const tempat = item.Ruang || item.Tempat;
+            const ke = item.Konseling_Ke ? ` (pertemuan ke-${item.Konseling_Ke})` : '';
+            paragraf(`Pada hari ${hari}, tanggal ${tglLayanan}${tempat ? `, bertempat di ${tempat}` : ''}, telah dilaksanakan layanan konseling individu${ke} dengan identitas siswa sebagai berikut.`);
+            y += 1.5;
+            rincian([['Nama', isi('Nama_Siswa')], ['NISN', isi('NISN')], ['Kelas', isi('Kelas')], ['Bidang', isi('Bidang_Bimbingan')]]);
+
+            bagian('Pokok permasalahan');
+            paragraf(isi('Identifikasi_Masalah'), 'bold');
+            if (item.Penjelasan_Masalah) paragraf(item.Penjelasan_Masalah);
+            bagian('Pendekatan dan teknik konseling');
+            [['Pendekatan', isi('Pendekatan')], ['Teknik', isi('Teknik_Konseling')]].forEach(([label, v]) => {
+                perlu(5.3); huruf('normal', 11, HITAM);
+                doc.text(label, kiri, y + 4); doc.text(':', kiri + 24, y + 4);
+                paragraf(v, 'normal', HITAM, kiri + 28, lebar - 28);
+            });
+            bagian('Alternatif pemecahan masalah');
+            paragraf(isi('Alternatif_Pemecahan'));
+            bagian('Hasil dan kesepakatan');
+            paragraf(isi('Hasil'));
+
+            // Tindak lanjut: daftar bernomor. Butir terakhir, penutup, dan tanda tangan tidak dipisah.
+            const RUANG_PENUTUP = 52;
+            const daftar = (tindakLanjut.length ? tindakLanjut : [{ rencana: 'Belum ada tindak lanjut.' }]).map(r => {
+                const rinci = [r.pj && `Penanggung jawab: ${r.pj}`, r.batas && `Batas waktu: ${formatTanggalIndo(r.batas)}`, r.ket].filter(Boolean).join('  ·  ');
+                huruf('normal', 11, HITAM);
+                const a = doc.splitTextToSize(r.rencana, lebar - 7);
+                huruf('normal', 10, REDUP);
+                const b = rinci ? doc.splitTextToSize(rinci, lebar - 7) : [];
+                return { a, b, tinggi: a.length * 5.3 + b.length * 4.8 + 1.5 };
+            });
+            if (daftar.length === 1 && daftar[0].tinggi + RUANG_PENUTUP + 12 <= batas - 20) perlu(daftar[0].tinggi + RUANG_PENUTUP + 12);
+            bagian('Tindak lanjut');
+            daftar.forEach((r, i) => {
+                perlu(r.tinggi + (i === daftar.length - 1 ? RUANG_PENUTUP : 0));
+                const geser = tindakLanjut.length > 1 ? 7 : 0; // nomor hanya bila lebih dari satu
+                huruf('normal', 11, HITAM); if (geser) doc.text(`${i + 1}.`, kiri, y + 4);
+                r.a.forEach(t => { perlu(5.3); huruf('normal', 11, HITAM); doc.text(t, kiri + geser, y + 4); y += 5.3; });
+                r.b.forEach(t => { perlu(4.8); huruf('normal', 10, REDUP); doc.text(t, kiri + geser, y + 4); y += 4.8; });
+                y += 1.5;
+            });
+
+            perlu(RUANG_PENUTUP);
+            y += 3;
+            paragraf('Demikian berita acara ini dibuat dengan sebenarnya untuk digunakan sebagaimana mestinya.');
+            y += 7;
+
+            // Tanda tangan: Siswa (kiri) dan Guru BK (kanan)
+            const xKiri = centerX - 55, xKanan = centerX + 55;
+            huruf('normal', 11, HITAM);
+            doc.text('Siswa,', xKiri, y + 5, { align: 'center' });
+            doc.text(`${SUPERAPP_KOTA()}, ${tglLayanan}`, xKanan, y, { align: 'center' });
+            doc.text('Guru Bimbingan Konseling,', xKanan, y + 5, { align: 'center' });
+            y += 28;
+            const namaTtd = (teks, x) => {
+                huruf('bold', 11, HITAM); doc.text(teks, x, y, { align: 'center' });
+                const w = doc.getTextWidth(teks); doc.setDrawColor(0, 0, 0); doc.setLineWidth(0.2); doc.line(x - w / 2, y + 1, x + w / 2, y + 1);
+            };
+            namaTtd(item.Nama_Siswa || '..............................', xKiri);
+            namaTtd(currentUser.nama, xKanan);
+            huruf('normal', 11, HITAM);
+            doc.text(`${SUPERAPP_NOID(currentUser.status_id, currentUser.nip || '-')}`, xKanan, y + 5, { align: 'center' });
+
+            const filename = `Berita_Acara_Konseling_${item.Nama_Siswa || ''}`;
+            try {
+                Siswa.catatan(doc);
+                const url = URL.createObjectURL(doc.output('blob'));
+                if (!window.open(url, '_blank')) doc.save(`${filename}.pdf`);
+            } catch (e) {
+                doc.save(`${filename}.pdf`);
+            }
+        }
+
+
 		// --- FITUR PREMIUM: CETAK LAPORAN PELAKSANAAN LAYANAN (LPL) ---
         async function printLPL_PDF(item) {
             Swal.fire({ title: 'Menyusun Laporan...', html: 'Mengubah data menjadi format dokumen naratif resmi.', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
@@ -3149,7 +3310,10 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                     ['Hasil', hasil, true]
                 ].filter(b => b[1].length).forEach(([judul, kunci, kotak], nomorBagian, semuaBagian) => {
                     const terakhir = nomorBagian === semuaBagian.length - 1;
-                    const berlabel = k => !(tanpaLabel.test(k) || utama.test(k));
+                    // Isian judul/topik pada layanan berikut diberi label sesuai label di form
+                    const judulForm = { '9_Bimbingan_Kelompok': 'Topik_Layanan', '11_Layanan_Klasikal': 'Topik_Layanan', '14_Mediasi': 'Pokok_Masalah', '16_Dukungan_Sistem': 'Nama_Kegiatan', '20_Catatan_Prestasi': 'Nama_Prestasi', '21_Layanan_Kolaborasi': 'Topik_Bahasan', '22_Layanan_Lintas_Kelas': 'Topik_Tema_Kegiatan', '26_Kegiatan_NonBK': 'Nama_Kegiatan' }[currentSheet];
+                    const berlabel = k => k === judulForm || !(tanpaLabel.test(k) || utama.test(k));
+                    const label = k => k === judulForm ? ((getFieldsConfig(currentSheet) || []).find(f => f.key === k)?.label || nama(k)) : nama(k);
                     if (terakhir && !foto.length && !riwayat.length) {
                         // Bagian penutup + tanda tangan tidak dipisah, selama muat dalam satu halaman
                         huruf("normal", 10.5, TEKS);
@@ -3157,7 +3321,7 @@ const API_URL = SUPERAPP_CONFIG.fn("siap-bk-api");
                         if (tinggi + RUANG_TTD <= batas - 18) perlu(tinggi + RUANG_TTD);
                     }
                     judulBagian(judul);
-                    kunci.forEach((k, n) => paragraf(berlabel(k) ? nama(k) : null, nilai(k), { kotak, tebal: utama.test(k), penutup: terakhir && !foto.length && !riwayat.length && n === kunci.length - 1 }));
+                    kunci.forEach((k, n) => paragraf(berlabel(k) ? label(k) : null, nilai(k), { kotak, tebal: utama.test(k), penutup: terakhir && !foto.length && !riwayat.length && n === kunci.length - 1 }));
                     y += 6;
                 });
                 // RIWAYAT: garis waktu; paling banyak 6 pertemuan terakhir
@@ -3368,7 +3532,7 @@ doc.setDrawColor(0, 0, 0); // garis tanda tangan tetap hitam
             if(sheetName === '15_Advokasi') return [...common, { key: 'Durasi', label: 'Durasi Waktu', type: 'text', placeholder: 'Contoh: 45 Menit' }, { key: 'Tempat', label: 'Tempat Kegiatan', type: 'text' }, { key: 'Komponen_Layanan', label: 'Komponen Layanan', type: 'select', options: komponenBK }, { key: 'Bidang_Bimbingan', label: 'Bidang Bimbingan', type: 'select', options: bidangBK }, { key: 'Nama_Siswa', label: 'Nama Siswa', type: 'select', options: 'siswa' }, { key: 'Kelas', label: 'Kelas', type: 'readonly' }, { key: 'NISN', label: 'NISN', type: 'readonly' }, { key: 'Pihak_Terkait', label: 'Pihak Terkait (Yang melanggar hak)', type: 'text' }, { key: 'Kronologi_Masalah', label: 'Kronologi Kejadian', type: 'textarea' }, { key: 'Bentuk_Advokasi', label: 'Bentuk Advokasi / Pembelaan', type: 'textarea' }, { key: 'Hasil_Advokasi', label: 'Hasil Advokasi', type: 'textarea' }, { key: 'Status_Advokasi', label: 'Status', type: 'select', options: ['Berjalan', 'Selesai'] }];
 			
             // 10. Dukungan Sistem
-            if(sheetName === '16_Dukungan_Sistem') return [{ key: 'Tanggal_Kegiatan', label: 'Tanggal Kegiatan', type: 'date' }, { key: 'Tahun_Ajar', label: 'Tahun Ajaran', type: 'select', options: 'tahunAjar' }, { key: 'Semester', label: 'Semester', type: 'select', options: ['Ganjil', 'Genap'] }, { key: 'Durasi', label: 'Durasi Waktu', type: 'text', placeholder: 'Contoh: 3 Jam / 1 Hari' }, { key: 'Komponen_Layanan', label: 'Komponen Layanan', type: 'select', options: komponenBK }, { key: 'Nama_Kegiatan', label: 'Nama Kegiatan (MGBK/Diklat/Rapat)', type: 'text' }, { key: 'Penyelenggara', label: 'Penyelenggara', type: 'text' }, { key: 'Peran_GuruBK', label: 'Peran Guru BK', type: 'select', options: ['Peserta', 'Panitia', 'Narasumber'] }, { key: 'Tempat', label: 'Tempat Kegiatan', type: 'text' }, { key: 'Deskripsi_Kegiatan', label: 'Deskripsi Singkat', type: 'textarea' }, { key: 'Hasil_Kegiatan', label: 'Hasil / Output', type: 'textarea' }];
+            if(sheetName === '16_Dukungan_Sistem') return [{ key: 'Tanggal_Kegiatan', label: 'Tanggal Kegiatan', type: 'date' }, { key: 'Tahun_Ajar', label: 'Tahun Ajaran', type: 'select', options: 'tahunAjar' }, { key: 'Semester', label: 'Semester', type: 'select', options: ['Ganjil', 'Genap'] }, { key: 'Durasi', label: 'Durasi Waktu', type: 'text', placeholder: 'Contoh: 3 Jam / 1 Hari' }, { key: 'Komponen_Layanan', label: 'Komponen Layanan', type: 'select', options: komponenBK }, { key: 'Nama_Kegiatan', label: 'Nama Kegiatan', type: 'text' }, { key: 'Penyelenggara', label: 'Penyelenggara', type: 'text' }, { key: 'Peran_GuruBK', label: 'Peran Guru BK', type: 'select', options: ['Peserta', 'Panitia', 'Narasumber'] }, { key: 'Tempat', label: 'Tempat Kegiatan', type: 'text' }, { key: 'Deskripsi_Kegiatan', label: 'Deskripsi Singkat', type: 'textarea' }, { key: 'Hasil_Kegiatan', label: 'Hasil / Output', type: 'textarea' }];
 
             // 10b. Kegiatan Non-BK (tugas tambahan di luar layanan BK: piket, wali kelas, ekskul, kepanitiaan, dll)
             if(sheetName === '26_Kegiatan_NonBK') return [

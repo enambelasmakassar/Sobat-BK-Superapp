@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Buku Tamu — SOBAT BK</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tema.css">
+<style>
+.kartu{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;margin:6px 0}.kartu small{display:block;color:var(--muted)}
+#cetak{display:none}
+@media print{@page{size:A4 landscape;margin:12mm}main,dialog{display:none!important}#cetak{display:block;background:#fff;color:#000;font:10pt "Times New Roman",serif}
+.kop{display:flex;align-items:center;gap:10px;text-align:center;border-bottom:3px double #000;padding-bottom:6px}.kop>div{flex:1}.kop img{width:2.2cm;height:2.2cm;object-fit:contain}.kop p{margin:0;font-weight:700;text-transform:uppercase;font-size:12pt;line-height:1.25}.kop p.b{font-size:14pt}.kop p.al{font-weight:400;font-style:italic;text-transform:none;font-size:9.5pt;white-space:pre-line}
+h2{text-align:center;font-size:12.5pt;margin:12px 0 2px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #000;padding:3px 5px;vertical-align:top}tr{break-inside:avoid}td img{height:11mm}
+.ttd{display:grid;grid-template-columns:1fr 1fr;text-align:center;margin-top:14px;break-inside:avoid}.sela{height:18mm}}
+</style></head><body><main>
+<header><div><small data-identitas="nama"></small><h1>BUKU TAMU</h1><p>Daftar kunjungan ruang Bimbingan dan Konseling</p></div><div class="baris"><button id="refresh">Refresh</button></div></header>
+<p id="info" role="status"></p>
+<div class="baris"><div class="panel">Tamu hari ini<b class="angka" id="hari">0</b></div><div class="panel">Tamu bulan ini<b class="angka" id="bulan">0</b></div></div>
+<div class="baris"><button id="qr">QR Code</button><button id="rekap">Cetak / PDF</button><button id="excel">Unduh Excel</button><button id="perlu" hidden>Atur keperluan</button><button id="buang">Hapus data di perangkat ini</button></div>
+<div class="baris"><input id="cari" placeholder="Cari nama, asal, keperluan" aria-label="Cari"><select id="fj" aria-label="Jenis tamu"><option value="">Semua jenis</option><option>Orang Tua/Wali</option><option>Instansi/Umum</option><option>Siswa</option><option>Guru</option></select>
+<input type="date" id="dari" aria-label="Dari tanggal"><input type="date" id="sampai" aria-label="Sampai tanggal"></div>
+<div id="daftar"></div><nav class="baris" id="hal" aria-label="Halaman"></nav></main><dialog id="tanya"></dialog><div id="toast" role="status" hidden></div><dialog id="dlg"></dialog><div id="cetak"></div>
+<script src="../../shared/config.js"></script><script src="../../shared/identitas.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+const $=i=>document.getElementById(i),e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const sesi=(()=>{try{return JSON.parse(sessionStorage.getItem('superapp_session')||localStorage.getItem('superapp_session'))}catch(_){return null}})()||{},akun=sesi.user?.username||'';
+let D={data:[],ttd:{}};
+async function api(aksi,isi={}){const r=await(await fetch(SUPERAPP_CONFIG.fn('buku-tamu-api'),{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPERAPP_CONFIG.SUPABASE_ANON_KEY},body:JSON.stringify({aksi,token:sesi.token,...isi})})).json();if(r.error)throw new Error(r.error);return r}
+// Cache per akun di IndexedDB (localStorage terlalu kecil untuk tanda tangan)
+const idb=new Promise((ok,no)=>{const q=indexedDB.open('buku-tamu',1);q.onupgradeneeded=()=>q.result.createObjectStore('c');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+async function cache(mode,fn){try{const s=(await idb).transaction('c',mode).objectStore('c');return await new Promise((ok,no)=>{const q=fn(s);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})}catch(_){}}
+const simpan=()=>cache('readwrite',s=>s.put(D,akun));
+const tglIso=w=>new Date(w).toLocaleDateString('en-CA'),waktu=w=>new Date(w).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'});
+const saring=()=>D.data.filter(d=>(!$('fj').value||d.jenis===$('fj').value)&&(!$('dari').value||tglIso(d.waktu)>=$('dari').value)&&(!$('sampai').value||tglIso(d.waktu)<=$('sampai').value)&&[d.nama,d.asal,d.siswa,d.keperluan].join(' ').toLowerCase().includes($('cari').value.toLowerCase()));
+let hal=1;const PER=10;
+function toast(p){$('toast').textContent=p;$('toast').hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').hidden=true,3000)}
+function tanya(judul,pesan,tombol,bahaya){return new Promise(ok=>{const t=$('tanya');t.innerHTML=`<form method="dialog"><h3>${e(judul)}</h3><p>${e(pesan)}</p><div class="baris"><button value="">Batal</button><button value="ya" class="${bahaya?'merah':'utama'}">${e(tombol)}</button></div></form>`;t.returnValue='';t.onclose=()=>ok(t.returnValue==='ya');t.showModal()})}
+function tampil(){const a=saring(),n=Math.max(1,Math.ceil(a.length/PER)),h=tglIso(Date.now());$('hari').textContent=D.data.filter(d=>tglIso(d.waktu)===h).length;$('bulan').textContent=D.data.filter(d=>tglIso(d.waktu).slice(0,7)===h.slice(0,7)).length;$('perlu').hidden=!D.admin;hal=Math.min(hal,n);
+  $('hal').innerHTML=a.length?`<button data-h="-1" ${hal<2?'disabled':''}>Sebelumnya</button><span>Halaman ${hal} dari ${n}, ${a.length} tamu</span><button data-h="1" ${hal>=n?'disabled':''}>Berikutnya</button>`:'';
+  $('daftar').innerHTML=a.slice((hal-1)*PER,hal*PER).map(d=>`<button class="kartu" data-id="${d.id}"><span><b>${e(d.nama)}</b><small>${e(d.jenis)}, ${e(d.asal)}</small>${e(d.keperluan)}</span><small>${waktu(d.waktu)}</small></button>`).join('')||'<p class="panel">Belum ada tamu. Buka QR Code lalu cetak untuk dipasang di ruang BK.</p>'}
+async function segarkan(){$('refresh').disabled=true;$('info').textContent='Memperbarui…';
+  try{const r=await api('muat',{punya:Object.keys(D.ttd).map(Number)}),semua={...D.ttd,...r.ttd};r.ttd=Object.fromEntries(r.data.map(d=>[d.id,semua[d.id]||'']));D={...r,saat:Date.now()};await simpan();tampil();$('info').textContent='Terakhir diperbarui '+waktu(D.saat)}
+  catch(x){$('info').textContent=x.message+(D.saat?' Menampilkan data tersimpan '+waktu(D.saat)+'.':'')}$('refresh').disabled=false}
+function buka(isi){$('dlg').innerHTML=isi+'<div class="baris"><button onclick="dlg.close()">Tutup</button></div><p class="err" id="err"></p>';$('dlg').showModal()}
+const coba=async fn=>{try{await fn();dlg.close();await segarkan();toast('Perubahan tersimpan')}catch(x){$('err').textContent=x.message}};
+$('daftar').onclick=v=>{const b=v.target.closest('[data-id]');if(!b)return;const d=D.data.find(x=>x.id==b.dataset.id);
+  buka(`<h3>${e(d.nama)}</h3><p>${[waktu(d.waktu),d.jenis,d.asal,d.hp&&'HP '+d.hp,d.siswa&&'Siswa: '+d.siswa,'Bertemu: '+d.bertemu,d.keperluan].filter(Boolean).map(e).join('<br>')}</p>${D.ttd[d.id]?`<img alt="Tanda tangan" style="width:100%" src="${e(D.ttd[d.id])}">`:''}<label>Catatan tindak lanjut<textarea id="cat">${e(d.catatan)}</textarea></label><div class="baris"><button class="utama" id="s">Simpan catatan</button>${D.admin?'<button class="hapus" id="h">Hapus</button>':''}</div>`);
+  $('s').onclick=()=>coba(()=>api('catatan',{id:d.id,catatan:$('cat').value}));
+  if(D.admin)$('h').onclick=async()=>await tanya('Hapus data tamu?',d.nama+' akan dihapus permanen.','Hapus',true)&&coba(()=>api('hapus',{id:d.id}))};
+$('qr').onclick=()=>{if(!D.atur)return;const url=new URL('tamu.html?k='+D.atur.kode,location.href).href,q=qrcode(0,'M');q.addData(url);q.make();const img=q.createDataURL(8,16);
+  buka(`<h3>QR Buku Tamu ${D.atur.aktif?'':'(nonaktif)'}</h3><img style="width:100%" alt="QR Buku Tamu" src="${img}"><div class="baris"><button id="salin">Salin link</button><a href="${img}" download="qr-buku-tamu.gif">Unduh QR</a><button id="poster">Cetak poster</button></div>${D.admin?`<div class="baris"><button id="on">${D.atur.aktif?'Nonaktifkan':'Aktifkan'}</button><button class="hapus" id="ganti">Ganti link</button></div>`:''}`);
+  $('salin').onclick=()=>navigator.clipboard.writeText(url).then(()=>$('salin').textContent='Tersalin').catch(()=>{$('err').textContent='Salin manual: '+url});
+  $('poster').onclick=()=>{cetak(kop()+`<div style="text-align:center"><h2 style="font-size:24pt">BUKU TAMU BK</h2><p>Pindai QR untuk mengisi buku tamu</p><img style="width:9cm" src="${img}"></div>`)};
+  if(D.admin){$('on').onclick=()=>coba(()=>api('atur',{aktif:!D.atur.aktif}));$('ganti').onclick=async()=>await tanya('Ganti link QR?','QR lama yang sudah dicetak tidak bisa dipakai lagi.','Ganti link',true)&&coba(()=>api('atur',{gantiKode:true}))}};
+$('perlu').onclick=()=>{buka(`<label>Pilihan keperluan, satu per baris<textarea id="kp" rows="8">${e(D.atur.keperluan.join('\n'))}</textarea></label><button class="utama" id="s">Simpan</button>`);$('s').onclick=()=>coba(()=>api('atur',{keperluan:$('kp').value.split('\n')}))};
+function kop(){const I=window.SUPERAPP_IDENTITAS||{};
+  const b=[[I.header1,'a'],[I.header2,'a'],[I.header3,'a'],[I.nama,'b'],[I.header4,'a'],[I.judul_bk||'BIMBINGAN DAN KONSELING','a']].filter(x=>x[0]).map(x=>`<p class="${x[1]}">${e(x[0])}</p>`).join('');
+  const img=u=>`<img src="${e(u)}" alt="" style="${u?'':'visibility:hidden'}">`;
+  return `<div class="kop">${img(I.logo_kiri)}<div>${b}<p class="al">${e([I.alamat,I.alamat2].filter(Boolean).join('\n'))}</p></div>${img(I.logo_kanan)}</div>`}
+function cetak(html){dlg.close();$('cetak').innerHTML=html;Promise.all([...$('cetak').querySelectorAll('img')].map(i=>i.decode().catch(()=>{}))).then(()=>print())}
+$('rekap').onclick=async()=>{const a=saring().reverse();if(!a.length)return toast('Tidak ada data untuk dicetak');let k={};
+  try{k=(await(await fetch(SUPERAPP_CONFIG.fn('agenda-api'),{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPERAPP_CONFIG.SUPABASE_ANON_KEY,'x-sesi':sesi.token},body:JSON.stringify({action:'identitas_cetak'})})).json()).data||{}}catch(_){}
+  const I=window.SUPERAPP_IDENTITAS||{},org=(j,n,id)=>`<div>${j}<div class="sela"></div><b><u>${e(n||'..........................')}</u></b><br>${e(id)}</div>`;
+  cetak(kop()+`<h2>DAFTAR BUKU TAMU BIMBINGAN DAN KONSELING</h2><p style="text-align:center">Periode ${tglIso(a[0].waktu).split('-').reverse().join('-')} s.d. ${tglIso(a.at(-1).waktu).split('-').reverse().join('-')}</p><table><thead><tr><th>No</th><th>Waktu</th><th>Nama / asal</th><th>No. HP</th><th>Bertemu</th><th>Keperluan</th><th>Tanda tangan</th></tr></thead><tbody>${a.map((d,i)=>`<tr><td>${i+1}</td><td>${waktu(d.waktu)}</td><td>${e(d.nama)}<br>${e(d.asal)}${d.siswa?'<br>Siswa: '+e(d.siswa):''}</td><td>${e(d.hp)}</td><td>${e(d.bertemu)}</td><td>${e(d.keperluan)}</td><td>${D.ttd[d.id]?`<img src="${e(D.ttd[d.id])}" alt="">`:''}</td></tr>`).join('')}</tbody></table>
+  <div class="ttd">${org('Mengetahui,<br>'+e(k.jabatan||'Kepala Sekolah'),k.nama,(k.status_id||'NIP')+'. '+(k.id||'-'))}${org(e(I.kota||k.kota||'............')+', '+new Date().toLocaleDateString('id-ID',{dateStyle:'long'})+'<br>Guru BK',D.nama,SUPERAPP_NOID(D.status_id,D.nip))}</div>`)};
+$('excel').onclick=()=>{const w=XLSX.utils.book_new();XLSX.utils.book_append_sheet(w,XLSX.utils.json_to_sheet(saring().map(d=>({Waktu:waktu(d.waktu),Jenis:d.jenis,Nama:d.nama,'Asal/Kelas':d.asal,HP:d.hp,Siswa:d.siswa,Bertemu:d.bertemu,Keperluan:d.keperluan,Catatan:d.catatan}))),'Buku Tamu');XLSX.writeFile(w,'buku-tamu.xlsx')};
+$('buang').onclick=async()=>{if(!await tanya('Hapus data di perangkat?','Data di server tetap aman.','Hapus',true))return;await cache('readwrite',s=>s.clear());D={data:[],ttd:{}};tampil();$('info').textContent='Data di perangkat sudah dihapus. Tekan Refresh untuk memuat lagi.'};
+$('refresh').onclick=segarkan;['cari','fj','dari','sampai'].forEach(i=>$(i).oninput=()=>{hal=1;tampil()});
+// Dengan cache: tampil langsung, data baru diambil lewat Refresh
+(async()=>{if(!sesi.token)return $('info').textContent='Silakan login lewat Super App.';const c=await cache('readonly',s=>s.get(akun));if(c){D=c;tampil();$('info').textContent='Data tersimpan, diperbarui '+waktu(D.saat)+'. Tekan Refresh untuk data baru.'}else segarkan()})();
+</script></body></html>

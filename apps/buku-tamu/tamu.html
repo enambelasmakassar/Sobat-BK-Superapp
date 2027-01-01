@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Buku Tamu BK</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tema.css"></head><body><main style="max-width:520px">
+<header><div><small data-identitas="nama"></small><h1>Buku Tamu</h1><p>Selamat datang di ruang Bimbingan dan Konseling</p></div></header>
+<p id="info">Memuat…</p>
+<form class="panel" id="f" hidden>
+<label>Saya adalah<select name="jenis"><option>Orang Tua/Wali</option><option>Instansi/Umum</option><option>Siswa</option><option>Guru</option></select></label>
+<label>Nama lengkap<input name="nama" required maxlength="150"></label>
+<label><span id="l-asal">Alamat</span><input name="asal" required maxlength="150"></label>
+<label>Nomor HP (boleh dikosongkan)<input name="hp" inputmode="tel" maxlength="20"></label>
+<label id="l-siswa">Nama siswa dan kelas<input name="siswa" maxlength="150"></label>
+<label>Ingin bertemu<select name="bertemu"></select></label>
+<label>Keperluan<select name="pilihan"></select></label>
+<label id="l-lain" hidden>Tulis keperluan<input name="lain" maxlength="300"></label>
+<b>Tanda tangan <span id="opsi" hidden>(boleh dikosongkan)</span></b>
+<canvas id="c" width="400" height="160" aria-label="Kotak tanda tangan"></canvas>
+<div class="baris"><button type="button" id="ulang">Ulangi</button></div>
+<p class="err" id="err" role="alert"></p><button class="utama" id="kirim" style="width:100%">Kirim</button>
+</form></main>
+<script src="../../shared/config.js"></script><script src="../../shared/identitas.js"></script>
+<script>
+const $=i=>document.getElementById(i),f=$('f'),c=$('c'),g=c.getContext('2d'),kode=new URLSearchParams(location.search).get('k')||'';
+let gores=false,ada=false;
+async function api(aksi,isi={}){const r=await(await fetch(SUPERAPP_CONFIG.fn('buku-tamu-api'),{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPERAPP_CONFIG.SUPABASE_ANON_KEY},body:JSON.stringify({aksi,kode,...isi})})).json();if(r.error)throw new Error(r.error);return r}
+const titik=v=>{const r=c.getBoundingClientRect();return[(v.clientX-r.left)*c.width/r.width,(v.clientY-r.top)*c.height/r.height]};
+c.onpointerdown=v=>{gores=true;c.setPointerCapture(v.pointerId);g.lineWidth=3;g.lineCap='round';g.beginPath();g.moveTo(...titik(v))};
+c.onpointermove=v=>{if(!gores)return;g.lineTo(...titik(v));g.stroke();ada=true};
+c.onpointerup=c.onpointercancel=()=>gores=false;
+const bersih=()=>{g.clearRect(0,0,c.width,c.height);ada=false};$('ulang').onclick=bersih;
+function ttd(){if(!ada)return'';for(let s=1;s>.2;s-=.1){const k=document.createElement('canvas');k.width=c.width*s;k.height=c.height*s;k.getContext('2d').drawImage(c,0,0,k.width,k.height);const h=k.toDataURL('image/png');if(h.length<=10240)return h}throw new Error('Coretan terlalu rumit. Tekan Ulangi.')}
+function atur(){const j=f.jenis.value;$('l-asal').textContent={'Orang Tua/Wali':'Alamat','Instansi/Umum':'Asal instansi / jabatan','Siswa':'Kelas','Guru':'Mata pelajaran / jabatan'}[j];$('l-siswa').hidden=j!=='Orang Tua/Wali';$('opsi').hidden=j!=='Siswa'&&j!=='Guru';$('l-lain').hidden=f.pilihan.value!=='Lainnya'}
+f.onchange=atur;
+f.onsubmit=async v=>{v.preventDefault();$('err').textContent='';$('kirim').disabled=true;
+  try{const d=Object.fromEntries(new FormData(f));d.keperluan=d.pilihan==='Lainnya'?d.lain:d.pilihan;if(d.jenis!=='Orang Tua/Wali')d.siswa='';d.ttd=ttd();
+    await api('kirim',d);f.hidden=true;$('info').className='panel sukses';$('info').innerHTML='<i>✓</i><h2>Terima kasih</h2><p></p>';$('info').querySelector('p').textContent=`${d.nama}, kunjungan Anda tercatat pada ${new Date().toLocaleString('id-ID',{dateStyle:'long',timeStyle:'short'})}.`}
+  catch(x){$('err').textContent=x.message;$('kirim').disabled=false}};
+api('info').then(r=>{const isi=(s,a)=>a.forEach(x=>s.add(new Option(x)));isi(f.bertemu,['Tim Guru BK','Umum',...r.guru]);isi(f.pilihan,[...r.keperluan,'Lainnya']);atur();f.hidden=false;$('info').textContent=''}).catch(x=>$('info').textContent=x.message);
+</script></body></html>
