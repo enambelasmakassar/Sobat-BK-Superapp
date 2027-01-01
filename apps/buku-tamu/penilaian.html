@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Penilaian Kepuasan</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tema.css">
+<style>
+body header{justify-content:center;text-align:center;padding:28px 20px}
+#pilih button{display:block;width:100%;min-height:64px;margin:12px 0;border:0;color:#fff;font-size:18px;font-weight:700;text-transform:uppercase}
+</style></head><body><main style="max-width:520px">
+<header><div><small data-identitas="nama"></small><h1>Penilaian Kepuasan</h1><p>Bimbingan dan Konseling</p></div></header>
+<p id="info" role="status">Memuat…</p>
+<div class="panel" id="pilih" hidden><h3 style="text-align:center">Bagaimana pelayanan kami?</h3>
+<button data-n="4" style="background:#15803d">Sangat Puas</button><button data-n="3" style="background:#2563eb">Puas</button><button data-n="2" style="background:#c2410c">Kurang Puas</button><button data-n="1" style="background:#b91c1c">Tidak Puas</button>
+<p class="err" id="err" role="alert"></p></div></main>
+<script src="../../shared/config.js"></script><script src="../../shared/identitas.js"></script>
+<script>
+const $=i=>document.getElementById(i),kode=new URLSearchParams(location.search).get('k')||'',hariIni=new Date().toLocaleDateString('en-CA');
+async function api(aksi,isi={}){const r=await(await fetch(SUPERAPP_CONFIG.fn('buku-tamu-api'),{method:'POST',headers:{'Content-Type':'application/json',apikey:SUPERAPP_CONFIG.SUPABASE_ANON_KEY},body:JSON.stringify({aksi,kode,...isi})})).json();if(r.error)throw new Error(r.error);return r}
+function selesai(judul,pesan){$('pilih').hidden=true;$('info').className='panel sukses';$('info').innerHTML='<i>✓</i><h2></h2><p></p>';$('info').querySelector('h2').textContent=judul;$('info').querySelector('p').textContent=pesan}
+$('pilih').onclick=async v=>{const b=v.target.closest('[data-n]');if(!b)return;const semua=$('pilih').querySelectorAll('button');semua.forEach(x=>x.disabled=true);$('err').textContent='';
+  try{await api('nilai',{nilai:+b.dataset.n});try{localStorage.setItem('bt_nilai',hariIni)}catch(_){}selesai('Terima kasih','Penilaian Anda sudah tersimpan.')}
+  catch(x){$('err').textContent=x.message;semua.forEach(x=>x.disabled=false)}};
+api('nilai_info').then(()=>{let sudah;try{sudah=localStorage.getItem('bt_nilai')===hariIni}catch(_){}
+  if(sudah)return selesai('Terima kasih','Anda sudah memberi penilaian hari ini.');$('info').textContent='';$('pilih').hidden=false}).catch(x=>$('info').textContent=x.message);
+</script></body></html>

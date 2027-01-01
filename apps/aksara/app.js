@@ -1859,7 +1859,7 @@ function App() {
   var uniqueCreators = ['Semua'].concat(_toConsumableArray(new Set(letters.map(function (l) {
     return l.createdBy;
   }).filter(Boolean))));
-  var letterTypesList = ['Semua', 'SKORSING', 'PERNYATAAN', 'PERNYATAAN_KELOMPOK', 'KONTRAK', 'REFLEKSI', 'PROBATION', 'UNDANGAN', 'TUGAS_HOMEVISIT', 'LAPORAN_HOMEVISIT', 'ALIH_KASUS', 'MEDIASI', 'KOLABORASI', 'KONFERENSI_KASUS', 'ADVOKASI', 'BIMBINGAN_KELOMPOK', 'KONSELING_KELOMPOK', 'SKBB', 'BERHENTI', 'BUKU_TAMU', 'REKOMENDASI_STUDI', 'SURAT_TUGAS_GURU', 'SK_AKTIF', 'UNDANGAN_RAPAT', 'REKOMENDASI_PINDAH', 'DISPENSASI', 'SURAT_IZIN', 'IZIN_PENELITIAN', 'UNDANGAN_KEGIATAN', 'PERMOHONAN_PINDAH', 'SURAT_PERKEMBANGAN'];
+  var letterTypesList = ['Semua', 'SKORSING', 'PERNYATAAN', 'PERNYATAAN_KELOMPOK', 'KONTRAK', 'REFLEKSI', 'PROBATION', 'UNDANGAN', 'TUGAS_HOMEVISIT', 'LAPORAN_HOMEVISIT', 'ALIH_KASUS', 'MEDIASI', 'KOLABORASI', 'KONFERENSI_KASUS', 'ADVOKASI', 'BIMBINGAN_KELOMPOK', 'KONSELING_KELOMPOK', 'SKBB', 'BERHENTI', 'REKOMENDASI_STUDI', 'SURAT_TUGAS_GURU', 'SK_AKTIF', 'UNDANGAN_RAPAT', 'REKOMENDASI_PINDAH', 'DISPENSASI', 'SURAT_IZIN', 'IZIN_PENELITIAN', 'UNDANGAN_KEGIATAN', 'PERMOHONAN_PINDAH', 'SURAT_PERKEMBANGAN'];
   var _useState73 = useState(null),
     _useState74 = _slicedToArray(_useState73, 2),
     historyStudent = _useState74[0],
@@ -3071,13 +3071,6 @@ function App() {
       color: 'text-teal-600',
       bg: 'bg-teal-50',
       border: 'border-teal-200'
-    }, {
-      key: 'BUKU_TAMU',
-      label: 'Buku Tamu',
-      icon: /*#__PURE__*/React.createElement(BookOpen, null),
-      color: 'text-sky-600',
-      bg: 'bg-sky-50',
-      border: 'border-sky-200'
     }, {
       key: 'SK_AKTIF',
       label: 'Aktif Sekolah',
@@ -9597,7 +9590,7 @@ function SidebarContent(_ref15) {
     }),
     title: "Layanan & Konseling",
     defaultOpen: ['BUKU_TAMU', 'KONSELING_KELOMPOK', 'BIMBINGAN_KELOMPOK', 'MEDIASI', 'KOLABORASI', 'KONFERENSI_KASUS', 'ALIH_KASUS', 'ADVOKASI'].includes(activeTab)
-  }, /*#__PURE__*/React.createElement(SidebarItem, {
+  }, false && /*#__PURE__*/React.createElement(SidebarItem, {
     icon: /*#__PURE__*/React.createElement(BookOpen, {
       size: 18
     }),
@@ -11066,9 +11059,7 @@ function LetterForm(_ref17) {
     value: "SURAT_PERKEMBANGAN"
   }, "Surat Pemberitahuan Perkembangan Siswa")), /*#__PURE__*/React.createElement("optgroup", {
     label: "\uD83E\uDD1D Layanan Responsif & Konseling"
-  }, /*#__PURE__*/React.createElement("option", {
-    value: "BUKU_TAMU"
-  }, "Buku Tamu Harian BK"), /*#__PURE__*/React.createElement("option", {
+  }, null, /*#__PURE__*/React.createElement("option", {
     value: "KONSELING_KELOMPOK"
   }, "Konseling Kelompok"), /*#__PURE__*/React.createElement("option", {
     value: "BIMBINGAN_KELOMPOK"

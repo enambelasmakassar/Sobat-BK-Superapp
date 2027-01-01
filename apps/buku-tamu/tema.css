@@ -18,3 +18,29 @@ dialog{padding:20px 22px;box-shadow:0 30px 60px -20px rgba(11,27,58,.55)}dialog:
 .sukses{text-align:center;padding:32px 20px}.sukses i{display:grid;place-items:center;width:64px;height:64px;margin:auto;border-radius:50%;background:#15803d;color:#fff;font:700 32px system-ui}
 .err:not(:empty){background:#fef2f2;border-left:4px solid #b91c1c;border-radius:10px;padding:10px 12px}
 .err{color:#b91c1c;font-weight:700}dialog{border:1px solid var(--line);border-radius:18px;width:min(440px,94vw)}
+
+/* ===== Tampilan berwarna (hanya layar; hasil cetak tidak ikut berubah) ===== */
+@media screen{
+:root{--biru:#2563eb;--ungu:#6d28d9;--toska:#0f766e;--jingga:#c2410c;--merahmuda:#be185d;--ink:#172040;--muted:#5b6585;--line:#e1e5f5;--latar:#f2f4fd}
+body{background:radial-gradient(900px 500px at 0 0,#e4e9ff,transparent 70%),radial-gradient(800px 500px at 100% 20%,#fdeaf4,transparent 70%),var(--latar);background-attachment:fixed;min-height:100vh}
+body header{position:relative;overflow:hidden;border:0;color:#fff;background:linear-gradient(120deg,#312e81 0%,#6d28d9 45%,#2563eb 75%,#0f766e 100%);box-shadow:0 18px 36px -18px rgba(76,29,149,.65)}
+body header::after{content:"";position:absolute;right:-50px;top:-70px;width:230px;height:230px;border-radius:50%;border:34px solid rgba(255,255,255,.09);pointer-events:none}
+body header>div{position:relative;z-index:1}
+body header small{color:#fde68a;letter-spacing:.06em;text-transform:uppercase;font-size:12px}
+body header p{color:#eef0ff}
+body header button{background:#fff;color:#4c1d95;border:0;box-shadow:0 6px 14px -6px rgba(0,0,0,.45)}
+button,input,select,textarea{border-color:var(--line)}
+button{transition:transform .15s,box-shadow .15s,filter .15s}
+button:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 8px 18px -10px rgba(49,46,129,.55)}
+input:focus,select:focus,textarea:focus{border-color:var(--ungu);box-shadow:0 0 0 3px rgba(109,40,217,.15)}
+:focus-visible{outline-color:var(--ungu)}
+body .utama{border:0;color:#fff;background:linear-gradient(135deg,#6d28d9,#2563eb)}
+body .merah{background:#b91c1c;color:#fff;border:0}
+body .hapus{color:#b91c1c;background:#fef2f2;border-color:#fecaca}
+body .panel{border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 26px -18px rgba(49,46,129,.45)}
+body h3{color:#312e81}
+body label{color:var(--ink)}
+dialog{border-top:6px solid var(--ungu)}
+#toast{background:#312e81;border-left-color:#fde68a}
+@media(prefers-reduced-motion:reduce){button{transition:none}button:not(:disabled):hover{transform:none}}
+}
